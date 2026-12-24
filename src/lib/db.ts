@@ -1,6 +1,8 @@
 import "server-only";
 import { MongoClient } from "mongodb";
-import type { CollectionName, Collections } from "./types";
+import type { CollectionName, Collections, Lang, Workout } from "./types";
+import type { Meals } from "./personal";
+import type { PersonalKind } from "./personal-types";
 import type { Subscriber } from "./reminders";
 import type { SavedState } from "./state";
 
@@ -26,3 +28,12 @@ export const pushCol = async () => (await db()).collection<PushDoc>("pushSubscri
 /** One document per account. `rev` goes up with every save, so two devices cannot silently overwrite each other. */
 export type UserStateDoc = { _id: string; rev: number; state: SavedState; updatedAt: Date };
 export const userStateCol = async () => (await db()).collection<UserStateDoc>("userState");
+
+export type StoredPlan = { kind: "workout"; workout: Workout } | ({ kind: "meals" } & Meals);
+/** One plan made by Claude. The request and the plan are present only while the status is "done". */
+export type PersonalDoc = {
+  _id: string; userId: string; kind: PersonalKind; lang: Lang; status: "pending" | "done" | "failed" | "deleted";
+  createdAt: Date; request?: string; plan?: StoredPlan;
+};
+// shortcut: no index on userId, add one when there are many thousands of plans
+export const personalCol = async () => (await db()).collection<PersonalDoc>("personal");

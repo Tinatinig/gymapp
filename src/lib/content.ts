@@ -2,6 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import type { Filter } from "mongodb";
 import { col } from "./db";
+import { FOOD } from "./media";
 import type { CollectionName, Collections, Exercise, MealPlan, Program, Recipe, Workout } from "./types";
 
 async function all<K extends CollectionName>(name: K, filter: Filter<Collections[K]> = {}) {
@@ -37,17 +38,20 @@ export async function getProgram(id: string) {
 }
 
 const recipeIds = (p: MealPlan) => p.days.flatMap((d) => [d.breakfast, d.lunch, d.dinner, d.snack]);
-export type PlanCard = Omit<MealPlan, "days"> & { kcal: number; allergens: string[] };
+export type PlanCard = Omit<MealPlan, "days"> & { kcal: number; allergens: string[]; /** Recipe whose photo stands for the plan. */ photo?: string };
 
 /** Cards carry totals and allergens, never the recipes themselves, so locked plans stay locked. */
 export async function listMealPlans(): Promise<PlanCard[]> {
   const [plans, recipes] = await Promise.all([all("mealPlans"), all("recipes")]);
   const map = Object.fromEntries(recipes.map((r) => [r._id, r]));
+  const shown = new Set<string>();
   return plans.map((plan) => {
     const { days, ...card } = plan;
+    const photo = recipeIds(plan).find((id) => FOOD.has(id) && !shown.has(id));
+    if (photo) shown.add(photo);
     const used = recipeIds(plan).map((id) => map[id]).filter(Boolean);
     const total = used.reduce((s, r) => s + r.kcal, 0) * plan.portion;
-    return { ...card, kcal: Math.round(total / Math.max(1, days.length) / 50) * 50, allergens: [...new Set(used.flatMap((r) => r.allergens))] };
+    return { ...card, photo, kcal: Math.round(total / Math.max(1, days.length) / 50) * 50, allergens: [...new Set(used.flatMap((r) => r.allergens))] };
   });
 }
 export async function getMealPlan(id: string) {

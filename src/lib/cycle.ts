@@ -17,16 +17,24 @@ export function periods(days: string[]) {
   return out;
 }
 
+/** Finished cycles, oldest first. Gaps outside 18 to 60 days usually mean a period was not logged. */
+export function cycleHistory(days: string[]) {
+  const all = periods(days);
+  return all.slice(1).map((p, i) => ({ start: all[i].start, length: diffDays(all[i].start, p.start), period: diffDays(all[i].start, all[i].end) + 1 })).filter((c) => c.length >= 18 && c.length <= 60);
+}
+
 /** Average of the last six recorded cycles; falls back to what the user told us. */
 export function cycleLength(days: string[], fallback: number) {
-  const starts = periods(days).map((p) => p.start);
-  const gaps = starts.slice(1).map((s, i) => diffDays(starts[i], s)).filter((g) => g >= 18 && g <= 60).slice(-6);
+  const gaps = cycleHistory(days).map((c) => c.length).slice(-6);
   return gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : fallback;
 }
 
+/** Day of the cycle on which ovulation is most likely. */
+export const ovulationDay = (length: number, periodLength: number) => Math.max(periodLength + 2, length - 14);
+
 export function phaseOf(day: number, length: number, periodLength: number): Phase {
   if (day <= periodLength) return "menstrual";
-  const ovulation = Math.max(periodLength + 2, length - 14);
+  const ovulation = ovulationDay(length, periodLength);
   if (day < ovulation - 1) return "follicular";
   return day <= ovulation + 1 ? "ovulatory" : "luteal";
 }

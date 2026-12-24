@@ -37,11 +37,13 @@ To change settings on the live site later, edit `.env.vercel` (git-ignored) and 
 - **Sign-in** is email and password, or Google, through Better Auth (`src/lib/auth.ts`). The Google button appears when both `GOOGLE_` settings are set; they are read at build time. Google is not joined to an existing password account with the same email, because that email was never verified. No emails are sent, so addresses are not verified and there is no "forgot password" yet.
 - **What the server stores about a user:** with an account, her name, email, password hash, sessions and app data; deleting the account in Settings removes them. With notifications on, also the push address, language, time zone, reminder settings and next expected period date.
 - **Premium** is a lock without payment. Locked programs and meal plans are never sent to the browser. The weekly plan and phase tips are hidden in the interface only.
+- **Personal plans** (premium, needs an account): Claude makes a workout or a 3-day meal plan from her request (`src/lib/personal-server.ts`). Anthropic receives the request and body, diet and maternity data, never her name, email or user id.
+  Every answer is checked in `src/lib/personal.ts` for allowed exercises, allergens, diet and calories. Set `ANTHROPIC_API_KEY` to turn it on; each plan costs money, so an account can make 5 in 24 hours. Plans are stored in `personal` and removed with the account.
 - **Content** is edited in `/admin`. Starter content is in `src/content`.
 
 ## Before a public launch
 
 - Have a qualified professional review the prenatal and postnatal workouts, and a native editor review the Georgian text.
-- Replace the exercise photos. They come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense), but check where the photos originally came from before commercial use.
+- Exercise videos, food photos and covers are in `public/media`; sources and licences are in `public/media/SOURCES.md`. `src/lib/media.ts` lists what exists. An exercise without a video shows a drawn animation (`src/lib/moves.ts`). The photos in `public/exercises` are only a last fallback; most show men. Check where they came from before commercial use, or delete them.
 - Connect an email service for password reset and email verification.
 - Add a privacy policy. Cycle data is sensitive health data in many countries.

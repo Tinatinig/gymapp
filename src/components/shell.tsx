@@ -12,16 +12,18 @@ const TABS = [["today", ""], ["workouts", "/workouts"], ["meals", "/meals"], ["c
 function Tabs() {
   const { lang, t } = useApp();
   const path = usePathname().slice(3);
+  // During a workout or the first questions the bottom bar would only invite accidental taps.
+  const focused = path === "/onboarding" || path.endsWith("/play");
   return (
-    <nav aria-label={t("menu")} className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0">
+    <nav aria-label={t("menu")} className={`${focused ? "max-md:hidden" : ""} fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0`}>
       <ul className="mx-auto flex max-w-lg justify-between px-1 md:gap-1">
         {TABS.map(([key, href]) => {
-          const on = href ? path.startsWith(href) || (key === "workouts" && /^\/(programs|plan)/.test(path)) : path === "" || path === "/";
+          const on = href ? path.startsWith(href) || (key === "workouts" && /^\/(programs|plan|personal)/.test(path)) : path === "" || path === "/";
           return (
-            <li key={key} className="flex-1">
+            <li key={key} className="min-w-0 flex-1 md:flex-none">
               <Link href={`/${lang}${href}`} aria-current={on ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[.7rem] md:min-h-11 md:rounded-full md:px-4 md:text-sm ${on ? "font-semibold text-rose md:bg-blush" : "text-muted hover:text-ink"}`}>
-                <span className="md:hidden"><Icon name={key} /></span>{t(key)}
+                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.69rem] min-[360px]:text-xs md:min-h-11 md:rounded-full md:px-4 md:text-sm ${on ? "font-semibold text-rose md:bg-blush" : "text-muted hover:text-ink"}`}>
+                <span className={`rounded-full px-4 py-0.5 transition-colors md:hidden ${on ? "bg-blush" : ""}`}><Icon name={key} /></span>{t(key)}
               </Link>
             </li>
           );
@@ -59,7 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <header className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
-        <Link href={`/${lang}`} className="display mr-auto py-2 text-2xl text-rose">{APP_NAME}</Link>
+        <Link href={`/${lang}`} className="display mr-auto py-2 text-[1.7rem] text-rose">{APP_NAME}</Link>
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
           <Suspense><LangSwitch /></Suspense>

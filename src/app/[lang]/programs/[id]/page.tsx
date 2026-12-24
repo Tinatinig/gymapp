@@ -14,7 +14,7 @@ export default async function Page({ params }: PageProps<"/[lang]/programs/[id]"
   return (
     <>
       <PageHead title={p.title[lang]} text={p.summary[lang]} back={`/${lang}/programs`} backLabel={t("programs")} />
-      <p className="mb-5 text-sm text-muted">{p.weeks} {t("weeks")}, {t("perWeek", { n: p.week.length })}, {t(p.level)}</p>
+      <p className="-mt-3 mb-5 font-medium">{p.weeks} {t("weeks")}, {t("perWeek", { n: p.week.length })}, {t(p.level).toLowerCase()}</p>
       {isLocked(p) ? <LockPanel t={t} lang={lang} /> : <>
         <ProgramActions program={{ id: p._id, title: p.title, week: p.week, weeks: p.weeks, done: 0 }} />
         <h2 className="display mt-8 mb-4 text-2xl">{t("eachWeek")}</h2>

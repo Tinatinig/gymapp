@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { labelKey, type T } from "@/lib/i18n";
 import type { Lang, Workout } from "@/lib/types";
-import { Icon } from "./ui";
+import { Cover } from "./media";
 
 export const list = (values: string[], t: T) => values.map((v) => t(labelKey(v))).join(", ");
 
 export function WorkoutCard({ w, lang, t, note }: { w: Workout; lang: Lang; t: T; note?: string }) {
   return (
-    <Link href={`/${lang}/workouts/${w._id}`} className="card group flex flex-col gap-2 hover:bg-blush/50">
-      <span className="flex items-center justify-between gap-2"><span className="tag">{t(w.type)}</span><span className="text-sm text-muted">{note ?? `${w.minutes} ${t("min")}`}</span></span>
-      <span className="display text-xl">{w.title[lang]}</span>
-      <span className="text-sm text-muted">{w.summary[lang]}</span>
-      <span className="mt-auto flex items-center justify-between pt-2 text-sm text-muted">
-        <span>{t(w.level)}, {w.equipment.length ? list(w.equipment, t) : t("noEquipment")}</span><Icon name="forward" size={18} />
+    <Link href={`/${lang}/workouts/${w._id}`} className="group flex flex-col overflow-hidden rounded-3xl bg-card">
+      <Cover name={w.type} className="h-40" />
+      <span className="flex flex-1 flex-col gap-1 p-5">
+        <span className="display text-xl">{w.title[lang]}</span>
+        <span className="text-sm text-muted">{w.summary[lang]}</span>
+        <span className="mt-auto pt-2 text-sm font-medium">{note ?? `${w.minutes} ${t("min")}`}, {t(w.level).toLowerCase()}</span>
       </span>
     </Link>
   );

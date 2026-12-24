@@ -7,15 +7,20 @@ export type Log = { id: string; date: string; workoutId: string; title: L; type:
 export type BodyEntry = { date: string; kg: number; waist?: number; hips?: number };
 export type Lift = { date: string; exercise: string; name: L; kg: number; reps: number };
 export type ActiveProgram = { id: string; title: L; week: string[]; weeks: number; done: number };
+export const FLOWS = ["light", "medium", "heavy"] as const;
+export const MOODS = ["happy", "calm", "tired", "sad", "irritable"] as const;
+export const SYMPTOMS = ["cramps", "headache", "bloating", "backache", "breasts", "acne", "cravings"] as const;
+/** How she felt on one day. */
+export type CheckIn = { flow?: (typeof FLOWS)[number]; mood?: (typeof MOODS)[number]; symptoms: (typeof SYMPTOMS)[number][] };
 export type State = {
-  profile: Profile | null; periodDays: string[]; logs: Log[]; water: Record<string, number>; waterGoal: number;
+  profile: Profile | null; periodDays: string[]; checkIns: Record<string, CheckIn>; logs: Log[]; water: Record<string, number>; waterGoal: number;
   body: BodyEntry[]; lifts: Lift[]; reminders: ReminderSettings; push: boolean; program: ActiveProgram | null;
 };
 /** What an account stores. `push` belongs to one device, so it is never shared. */
 export type SavedState = Omit<State, "push">;
 
 export const emptyState: State = {
-  profile: null, periodDays: [], logs: [], water: {}, waterGoal: 8, body: [], lifts: [],
+  profile: null, periodDays: [], checkIns: {}, logs: [], water: {}, waterGoal: 8, body: [], lifts: [],
   reminders: defaultReminders, push: false, program: null,
 };
 export function toSaved(s: State): SavedState {
@@ -24,7 +29,7 @@ export function toSaved(s: State): SavedState {
   return saved as SavedState;
 }
 export const hasData = (s: State) =>
-  !!(s.profile || s.program || s.periodDays.length || s.logs.length || s.body.length || s.lifts.length || Object.keys(s.water).length);
+  !!(s.profile || s.program || s.periodDays.length || s.logs.length || s.body.length || s.lifts.length || Object.keys(s.water).length || Object.keys(s.checkIns).length);
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
@@ -37,7 +42,7 @@ const oneOf = <V,>(v: unknown, options: readonly V[]): v is V => options.include
 const rows = <V,>(v: unknown, max: number, parse: (r: Rec) => V | null): V[] =>
   Array.isArray(v) ? v.slice(-max).map((r) => parse(rec(r))).filter((r) => r !== null) : [];
 
-function parseProfile(v: unknown): Profile | null {
+export function parseProfile(v: unknown): Profile | null {
   const p = rec(v);
   const ok = oneOf(p.goal, ["lose", "maintain", "gain", "flexibility"]) && oneOf(p.level, LEVELS) && num(p.days, 2, 6) &&
     num(p.age, 13, 120) && num(p.height, 100, 250) && num(p.weight, 20, 400) && num(p.cycleLength, 15, 90) && num(p.periodLength, 1, 15) &&
@@ -48,6 +53,12 @@ function parseProfile(v: unknown): Profile | null {
     goal: p.goal, level: p.level, days: p.days, age: p.age, height: p.height, weight: p.weight, cycleLength: p.cycleLength,
     periodLength: p.periodLength, maternity: p.maternity, diet: p.diet, equipment: list(p.equipment, EQUIPMENT), allergies: list(p.allergies, ALLERGENS),
   } as Profile;
+}
+
+function parseCheckIn(v: unknown): CheckIn | null {
+  const c = rec(v), symptoms = Array.isArray(c.symptoms) ? SYMPTOMS.filter((x) => (c.symptoms as unknown[]).includes(x)) : [];
+  const out: CheckIn = { ...(oneOf(c.flow, FLOWS) && { flow: c.flow }), ...(oneOf(c.mood, MOODS) && { mood: c.mood }), symptoms };
+  return out.flow || out.mood || symptoms.length ? out : null;
 }
 
 function parseReminders(v: unknown): ReminderSettings {
@@ -66,6 +77,7 @@ export function parseState(input: unknown): SavedState {
   return {
     profile: parseProfile(s.profile),
     periodDays: Array.isArray(s.periodDays) ? [...new Set(s.periodDays.filter(isDate))].sort().slice(-3000) : [],
+    checkIns: Object.fromEntries(Object.entries(rec(s.checkIns)).filter(([d]) => isDate(d)).sort(([a], [b]) => a.localeCompare(b)).slice(-3000).flatMap(([d, v]) => { const c = parseCheckIn(v); return c ? [[d, c]] : []; })),
     logs: rows(s.logs, 5000, (r) => { const t = text(r.title); return str(r.id) && isDate(r.date) && str(r.workoutId) && t && oneOf(r.type, TYPES) && num(r.minutes, 0, 1000) ? { id: r.id, date: r.date, workoutId: r.workoutId, title: t, type: r.type, minutes: r.minutes } : null; }),
     water: Object.fromEntries(Object.entries(rec(s.water)).filter((e): e is [string, number] => isDate(e[0]) && num(e[1], 0, 30)).slice(-2000)),
     waterGoal: num(s.waterGoal, 1, 30) ? s.waterGoal : 8,
@@ -89,7 +101,7 @@ export function mergeStates(a: SavedState, b: SavedState): SavedState {
     profile: a.profile ?? b.profile, program: a.program ?? b.program,
     // Defaults are not a choice she made, so a side without a profile does not decide settings.
     ...(a.profile || !b.profile ? { reminders: a.reminders, waterGoal: a.waterGoal } : { reminders: b.reminders, waterGoal: b.waterGoal }),
-    periodDays: [...new Set([...a.periodDays, ...b.periodDays])].sort(), water,
+    periodDays: [...new Set([...a.periodDays, ...b.periodDays])].sort(), checkIns: { ...b.checkIns, ...a.checkIns }, water,
     logs: [...a.logs, ...b.logs.filter((l) => !a.logs.some((x) => x.id === l.id))].sort(byDate),
     body: [...a.body, ...b.body.filter((l) => !a.body.some((x) => x.date === l.date))].sort(byDate),
     lifts: [...a.lifts, ...extra].sort(byDate),

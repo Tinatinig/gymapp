@@ -62,15 +62,15 @@ function Form({ s }: { s: State }) {
   }
 
   return (
-    <form noValidate className="mx-auto max-w-xl" onSubmit={(e) => {
+    <form noValidate className="mx-auto max-w-xl max-md:-mb-28" onSubmit={(e) => {
       e.preventDefault();
       if (!valid) return setTried(true);
       setTried(false);
       if (step === TOTAL) finish(); else { setStep(step + 1); window.scrollTo(0, 0); }
     }}>
       <p className="text-sm text-muted">{t("step", { n: step, total: TOTAL })}</p>
-      <div className="mt-2 mb-6 h-1.5 rounded-full bg-line"><div className="h-full rounded-full bg-rose transition-[width]" style={{ width: `${(step / TOTAL) * 100}%` }} /></div>
-      <h1 className="display mb-6 text-3xl">{t((["obGoal", "obGoal", "obEquipment", "obBody", "obCycle", "obFood"] as const)[step])}</h1>
+      <div className="mt-2 mb-6 h-1.5 rounded-full bg-line"><div className="h-full rounded-full bg-rose transition-[width] duration-500" style={{ width: `${(step / TOTAL) * 100}%` }} /></div>
+      <h1 className="display mb-6 text-[2rem] sm:text-[2.5rem]">{t((["obGoal", "obGoal", "obEquipment", "obBody", "obCycle", "obFood"] as const)[step])}</h1>
       <div className="grid gap-6">
         {step === 1 && <>
           <Choices hideLabel label={t("obGoal")} value={p.goal ?? null} onChange={(goal) => set({ goal })} options={(["lose", "maintain", "gain", "flexibility"] as const).map((value) => ({ value, label: t(value) }))} />
@@ -87,9 +87,9 @@ function Form({ s }: { s: State }) {
         {step === 5 && <><Choices hideLabel label={t("obFood")} value={p.diet ?? "any"} onChange={(diet) => set({ diet })} options={DIETS.map((value) => ({ value, label: t(value) }))} />
           <Choices multi label={t("allergies")} value={p.allergies ?? []} onChange={(allergies) => set({ allergies })} options={ALLERGENS.map((value) => ({ value, label: t(value as "dairy") }))} /></>}
       </div>
-      <div className="mt-8 flex gap-3">
+      <div className="sticky bottom-0 -mx-4 mt-8 flex gap-3 bg-bg px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {step > 1 && <button type="button" className="btn-quiet" onClick={() => { setTried(false); setStep(step - 1); }}>{t("back")}</button>}
-        <button className="btn min-w-32" disabled={step === 1 && !valid}>{t(step === TOTAL ? "finish" : "next")}</button>
+        <button className="btn max-sm:flex-1 sm:min-w-40" disabled={step === 1 && !valid}>{t(step === TOTAL ? "finish" : "next")}</button>
       </div>
     </form>
   );

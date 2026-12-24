@@ -7,6 +7,7 @@ import type { Key } from "@/lib/i18n";
 import { read } from "@/lib/store";
 import { syncNow } from "@/lib/sync";
 import { useApp } from "./context";
+import { Cover } from "./media";
 import { PageHead } from "./ui";
 
 const Alert = ({ error }: { error: Key | null }) => {
@@ -67,7 +68,9 @@ export function AuthForm({ mode, google }: { mode: "in" | "up"; google: boolean 
       <div className="flex flex-wrap gap-3"><Link className="btn" href={`/${lang}`}>{t("goHome")}</Link><Link className="btn-quiet" href={`/${lang}/settings`}>{t("settings")}</Link></div></div>
   );
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md md:grid md:max-w-4xl md:grid-cols-2 md:items-center md:gap-12">
+    <Cover name={up ? "home" : "yoga"} className="hidden h-[32rem] rounded-[2rem] md:block" />
+    <div>
       <PageHead title={t(up ? "signUp" : "signIn")} text={t(up ? "signUpText" : "signInText")} />
       <form className="card grid gap-4 p-6!" onSubmit={submit}>
         {error ? <Alert error={error} /> : <Suspense><ReturnError /></Suspense>}
@@ -84,6 +87,7 @@ export function AuthForm({ mode, google }: { mode: "in" | "up"; google: boolean 
         <button className="btn" disabled={busy}>{t(up ? "signUp" : "signIn")}</button>
       </form>
       <p className="mt-5 text-center text-muted">{t(up ? "haveAccount" : "noAccount")} <Link className="inline-flex min-h-11 items-center font-semibold text-rose" href={`/${lang}/${up ? "sign-in" : "sign-up"}`}>{t(up ? "signIn" : "signUp")}</Link></p>
+    </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { db, userStateCol } from "./db";
+import { db, personalCol, userStateCol } from "./db";
 
 const https = (host?: string) => (host ? `https://${host}` : undefined);
 
@@ -25,7 +25,10 @@ async function create() {
       deleteUser: {
         enabled: true,
         // Health data goes first: if this fails, the account stays and she can try again.
-        beforeDelete: async (user) => { await (await userStateCol()).deleteOne({ _id: user.id }); },
+        beforeDelete: async (user) => {
+          await (await personalCol()).deleteMany({ userId: user.id });
+          await (await userStateCol()).deleteOne({ _id: user.id });
+        },
       },
     },
   });

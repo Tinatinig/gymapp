@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
-import { cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
+import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
 import { addDays, isDate, localParts } from "../src/lib/dates.ts";
 import { calories, suitable, weeklyPlan, type Profile } from "../src/lib/plan.ts";
 import { defaultReminders, dueReminders, inQuietHours, type Subscriber } from "../src/lib/reminders.ts";
 import { workouts } from "../src/content/workouts.ts";
+import { TYPES } from "../src/lib/types.ts";
+import { CLIPS, FOOD } from "../src/lib/media.ts";
+import { framesOf, moves } from "../src/lib/moves.ts";
 
 const run = (start: string, n: number) => Array.from({ length: n }, (_, i) => addDays(start, i));
 const fb = { cycleLength: 28, periodLength: 5 };
@@ -86,7 +90,7 @@ test("no calorie target for minors or in pregnancy, no deficit when underweight"
 });
 
 import { SCHEMA, clean } from "../src/lib/schema.ts";
-import { mondayOf, weekStreak } from "../src/lib/stats.ts";
+import { mondayOf, weekStreak, nextMilestone, weeklyTotals } from "../src/lib/stats.ts";
 import { exercises } from "../src/content/exercises.ts";
 import { mealPlans, recipes } from "../src/content/meals.ts";
 import { programs } from "../src/content/workouts.ts";
@@ -126,4 +130,43 @@ test("merging two devices loses nothing and keeps repeated sets", () => {
   assert.deepEqual([m.logs.length, m.water["2026-01-01"], m.lifts.length, m.periodDays.length, m.body[0].kg, m.profile!.age], [2, 5, 3, 2, 60, 28]);
   assert.deepEqual(mergeStates(a, a), a);
   assert.equal(mergeStates(base, { ...b, waterGoal: 10 }).waterGoal, 10);
+});
+test("every exercise has a drawn animation with valid numbers", () => {
+  for (const e of exercises) {
+    assert.ok(moves[e._id], e._id);
+    // Blending only works between limbs described the same way.
+    for (const k of ["a", "A", "l", "L"] as const) {
+      const limbs = moves[e._id].poses.map((p) => p[k] ?? p[k === "A" ? "a" : "l"]);
+      assert.ok(limbs.every((w) => w && w.length === limbs[0]!.length && w[2] === limbs[0]![2]), `${e._id} ${k}`);
+    }
+    const { frames, times } = framesOf(moves[e._id]);
+    assert.equal(frames.length, times.length);
+    assert.ok(times.every((t, i) => !i || t > times[i - 1]), e._id);
+    assert.ok(!JSON.stringify(frames).includes("NaN"), e._id);
+  }
+});
+test("every listed video and photo has its files, and a known exercise or recipe", () => {
+  const file = (p: string) => assert.ok(existsSync(new URL(`../public/media/${p}`, import.meta.url)), p);
+  for (const id of CLIPS) { assert.ok(moves[id], id); file(`moves/${id}.mp4`); file(`moves/${id}.jpg`); }
+  for (const id of FOOD) { assert.ok(recipes.some((r) => r._id === id), id); file(`food/${id}.jpg`); }
+  for (const name of [...TYPES, "welcome"]) file(`cover/${name}.jpg`);
+});
+test("every workout shows a real video for each exercise", () => {
+  for (const w of workouts) for (const i of w.items) assert.ok(CLIPS.has(i.exercise), `${w._id}: ${i.exercise}`);
+});
+test("cycle history keeps finished cycles only", () => {
+  assert.deepEqual(cycleHistory([...run("2026-01-01", 5), ...run("2026-01-29", 4), ...run("2026-02-27", 5)]), [
+    { start: "2026-01-01", length: 28, period: 5 }, { start: "2026-01-29", length: 29, period: 4 }]);
+  assert.deepEqual(cycleHistory(run("2026-01-01", 5)), []);
+});
+test("weekly totals and milestones", () => {
+  const weeks = weeklyTotals([{ date: "2026-12-14", minutes: 20 }, { date: "2026-12-20", minutes: 10 }, { date: "2026-12-21", minutes: 5 }, { date: "2026-11-01", minutes: 99 }], "2026-12-24", 3);
+  assert.deepEqual(weeks, [{ monday: "2026-12-07", count: 0, minutes: 0 }, { monday: "2026-12-14", count: 2, minutes: 30 }, { monday: "2026-12-21", count: 1, minutes: 5 }]);
+  assert.deepEqual([0, 1, 7, 100, 149, 150].map(nextMilestone), [1, 5, 10, 150, 150, 200]);
+});
+test("daily notes survive a round trip and drop unknown values", () => {
+  const s = parseState({ checkIns: { "2026-12-01": { flow: "heavy", mood: "bad", symptoms: ["cramps", "x"] }, "2026-12-02": { mood: "nope" }, nope: { mood: "calm" } } });
+  assert.deepEqual(s.checkIns, { "2026-12-01": { flow: "heavy", symptoms: ["cramps"] } });
+  assert.deepEqual(parseState(JSON.parse(JSON.stringify(s))).checkIns, s.checkIns);
+  assert.deepEqual(mergeStates(s, parseState({ checkIns: { "2026-12-01": { mood: "sad" }, "2026-12-03": { mood: "calm" } } })).checkIns, { "2026-12-01": { flow: "heavy", symptoms: ["cramps"] }, "2026-12-03": { mood: "calm", symptoms: [] } });
 });
