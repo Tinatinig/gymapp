@@ -27,6 +27,8 @@ The admin page is at `/admin`. Its password is `ADMIN_PASSWORD` in `.env.local`.
 3. Import the project in Vercel and add every variable from `.env.example`. Use new secrets, not the local ones. Create push keys with `npx web-push generate-vapid-keys`; changing them later disconnects existing subscribers.
 4. Create a job at an external scheduler (for example cron-job.org): `GET https://<your-site>/api/cron` every 5 minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
 
+To change settings on the live site later, edit `.env.vercel` (git-ignored) and open `scripts/vercel-settings.command`. It saves them in Vercel, redeploys and checks the site. Pushing to `main` also deploys.
+
 `PREMIUM_UNLOCKED` and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` are read at build time: redeploy after changing them.
 
 ## How it works
