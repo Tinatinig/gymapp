@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-bg: #f7f4f2;
+  --color-card: #ffffff;
+  --color-ink: #2b2327;
+  --color-muted: #6f6166;
+  --color-line: #e7dfdc;
+  --color-blush: #f3dfdb;
+  --color-rose: #a8475c;
+  --color-rose-deep: #873447;
+  --color-sage: #dfe7da;
+  --color-sage-deep: #4b6648;
+  --color-sand: #efe7dd;
+  --font-sans: var(--font-noto-sans), system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif), Georgia, serif;
+}
+
+@layer base {
+  html { color-scheme: light; scroll-padding-top: 5rem; }
+  body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; }
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-rose); outline-offset: 2px; }
+}
+
+@layer components {
+  .display { font-family: var(--font-serif); font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
+  .card { background: var(--color-card); border-radius: 1.5rem; padding: 1.25rem; }
+  .btn, .btn-quiet { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .5rem 1.25rem; font-weight: 600; text-align: center; transition: background-color .15s; }
+  .btn { background: var(--color-rose); color: #fff; }
+  .btn:hover { background: var(--color-rose-deep); }
+  .btn-quiet { border: 1px solid var(--color-line); background: var(--color-card); }
+  .btn-quiet:hover { border-color: var(--color-muted); }
+  .btn:disabled, .btn-quiet:disabled { opacity: .5; }
+  .chip { min-height: 2.75rem; border-radius: 1.25rem; border: 1px solid var(--color-line); background: var(--color-card); padding: .4rem 1rem; text-align: left; font-size: .925rem; }
+  .chip:hover { border-color: var(--color-muted); }
+  .chip[aria-pressed="true"], .chip[aria-current] { background: var(--color-ink); border-color: var(--color-ink); color: #fff; }
+  .label { display: block; margin-bottom: .4rem; font-size: .875rem; font-weight: 600; }
+  .input { width: 100%; min-height: 2.75rem; border-radius: .9rem; border: 1px solid #cfc3bf; background: var(--color-card); padding: .5rem .85rem; font-size: 1rem; }
+  .tag { display: inline-block; border-radius: 999px; background: var(--color-sage); color: #34482f; padding: .1rem .65rem; font-size: .8rem; font-weight: 500; }
+
+  /* Exercise photos: one rose tint, so mixed sources read as a set. The second frame fades in to show the movement. */
+  .photo { position: relative; overflow: hidden; aspect-ratio: 3/2; border-radius: 1.1rem; background: var(--color-blush); isolation: isolate; }
+  .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(1.35); }
+  .photo:has(img)::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #6e3f49; mix-blend-mode: screen; pointer-events: none; }
+  .photo:has(img)::after { content: ""; position: absolute; inset: 0; z-index: 2; background: #f6d9d3; mix-blend-mode: multiply; pointer-events: none; }
+  .photo-b { animation: frames 2.8s infinite; }
+  @keyframes frames { 0%, 45% { opacity: 0 } 52%, 95% { opacity: 1 } 100% { opacity: 0 } }
+  @media (prefers-reduced-motion: reduce) { .photo-b { animation: none; opacity: 0 } }
+}

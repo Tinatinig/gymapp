@@ -1,0 +1,10 @@
+import { notFound, redirect } from "next/navigation";
+import { Player } from "@/components/player";
+import { getWorkout, isLocked } from "@/lib/content";
+export default async function Page({ params }: PageProps<"/[lang]/workouts/[id]/play">) {
+  const { lang, id } = await params;
+  const data = await getWorkout(id);
+  if (!data) notFound();
+  if (isLocked(data.workout)) redirect(`/${lang}/workouts/${id}`);
+  return <Player {...data} />;
+}

@@ -1,0 +1,30 @@
+// Loads the starter content into MongoDB.
+// By default only missing items are added, so edits made in /admin are kept.
+// `npm run seed -- --overwrite` resets the starter items to their original text.
+import { MongoClient, type AnyBulkWriteOperation } from "mongodb";
+import { pathToFileURL } from "node:url";
+import { exercises } from "../src/content/exercises.ts";
+import { mealPlans, recipes } from "../src/content/meals.ts";
+import { programs, workouts } from "../src/content/workouts.ts";
+
+type Doc = { _id: string };
+export async function seed(uri: string, dbName = "nami", overwrite = false) {
+  const client = await new MongoClient(uri).connect();
+  try {
+    const db = client.db(dbName);
+    for (const [name, docs] of Object.entries({ exercises, workouts, programs, recipes, mealPlans }) as [string, Doc[]][]) {
+      const ops: AnyBulkWriteOperation<Doc>[] = docs.map(({ _id, ...rest }) => ({
+        updateOne: { filter: { _id }, update: overwrite ? { $set: rest } : { $setOnInsert: rest }, upsert: true },
+      }));
+      const r = await db.collection<Doc>(name).bulkWrite(ops);
+      console.log(`${name}: ${r.upsertedCount} added, ${r.modifiedCount} reset`);
+    }
+  } finally {
+    await client.close();
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!process.env.MONGODB_URI) throw new Error("Set MONGODB_URI in .env.local first.");
+  await seed(process.env.MONGODB_URI, process.env.MONGODB_DB, process.argv.includes("--overwrite"));
+}

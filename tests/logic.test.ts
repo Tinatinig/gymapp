@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
+import { addDays, isDate, localParts } from "../src/lib/dates.ts";
+import { calories, suitable, weeklyPlan, type Profile } from "../src/lib/plan.ts";
+import { defaultReminders, dueReminders, inQuietHours, type Subscriber } from "../src/lib/reminders.ts";
+import { workouts } from "../src/content/workouts.ts";
+
+const run = (start: string, n: number) => Array.from({ length: n }, (_, i) => addDays(start, i));
+const fb = { cycleLength: 28, periodLength: 5 };
+
+test("groups days into periods, tolerating a short gap", () => {
+  assert.deepEqual(periods(["2026-01-01", "2026-01-02", "2026-01-04", "2026-01-29"]), [
+    { start: "2026-01-01", end: "2026-01-04" }, { start: "2026-01-29", end: "2026-01-29" }]);
+});
+test("learns cycle length and ignores implausible gaps", () => {
+  assert.equal(cycleLength(["2026-01-01"], 28), 28);
+  assert.equal(cycleLength(["2026-01-01", "2026-01-31", "2026-03-02"], 28), 30);
+  assert.equal(cycleLength(["2026-01-01", "2026-06-01"], 28), 28);
+});
+test("predicts the next period and reports lateness", () => {
+  const days = run("2026-01-01", 5);
+  const a = cycleInfo(days, fb, "2026-01-27")!;
+  assert.deepEqual([a.day, a.next, a.daysToNext, a.late, a.phase], [27, "2026-01-29", 2, 0, "luteal"]);
+  assert.equal(cycleInfo(days, fb, "2026-02-01")!.late, 3);
+  assert.equal(cycleInfo([], fb, "2026-02-01"), null);
+  assert.equal(cycleInfo(["2026-03-01"], fb, "2026-02-01"), null);
+});
+test("phases cover a cycle in order, also for short cycles", () => {
+  for (const len of [21, 28, 40]) {
+    const seen = [...new Set(Array.from({ length: len }, (_, i) => phaseOf(i + 1, len, 5)))];
+    assert.deepEqual(seen.filter((p) => p !== "follicular"), ["menstrual", "ovulatory", "luteal"]);
+  }
+});
+test("dates are validated and localised", () => {
+  assert.equal(isDate("2026-02-30"), false);
+  assert.equal(isDate("2026-02-28"), true);
+  assert.deepEqual(localParts(new Date("2026-01-01T21:30:00Z"), "Asia/Tbilisi"), { date: "2026-01-02", minutes: 90 });
+});
+
+const sub = (o: Partial<Subscriber> = {}): Subscriber => ({ tz: "Asia/Tbilisi", settings: structuredClone(defaultReminders), nextPeriod: null, sent: {}, ...o });
+const at = (s: string) => new Date(s + ":00+04:00");
+const kinds = (s: Subscriber, d: Date) => dueReminders(s, d).map((r) => r.kind);
+
+test("quiet hours can cross midnight", () => {
+  const q = { from: "22:00", to: "08:00" };
+  assert.deepEqual([1380, 60, 480, 720].map((m) => inQuietHours(m, q)), [true, true, false, false]);
+});
+test("water follows the interval and pauses at night", () => {
+  const last = at("2026-01-06T10:00").getTime();
+  assert.deepEqual(kinds(sub({ sent: { water: last } }), at("2026-01-06T11:00")), []);
+  assert.deepEqual(kinds(sub({ sent: { water: last } }), at("2026-01-06T12:00")), ["water"]);
+  assert.deepEqual(kinds(sub(), at("2026-01-06T23:00")), []);
+});
+test("gym fires once, on chosen days, near the chosen time", () => {
+  const s = sub({ sent: { water: at("2026-01-05T18:00").getTime() } }); // Monday
+  assert.deepEqual(kinds(s, at("2026-01-05T17:59")), []);
+  assert.deepEqual(kinds(s, at("2026-01-05T18:10")), ["gym"]);
+  assert.deepEqual(kinds({ ...s, sent: { ...s.sent, gym: "2026-01-05" } }, at("2026-01-05T18:15")), []);
+  assert.deepEqual(kinds(s, at("2026-01-05T19:01")), []);
+  assert.deepEqual(kinds(sub({ sent: { water: at("2026-01-06T18:00").getTime() } }), at("2026-01-06T18:10")), []);
+});
+test("period reminder comes two days before and on the day, once each", () => {
+  const water = at("2026-01-06T12:00").getTime();
+  const s = sub({ nextPeriod: "2026-01-08", sent: { water } });
+  const [r] = dueReminders(s, at("2026-01-06T12:05"));
+  assert.deepEqual([r.kind, r.daysLeft, r.mark], ["period", 2, "2026-01-08:2"]);
+  assert.deepEqual(kinds({ ...s, sent: { water, period: "2026-01-08:2" } }, at("2026-01-06T12:10")), []);
+});
+
+const profile: Profile = { goal: "lose", level: "beginner", days: 4, equipment: [], age: 28, height: 165, weight: 65, cycleLength: 28, periodLength: 5, maternity: "none", diet: "any", allergies: [] };
+test("weekly plan respects equipment, level and maternity", () => {
+  const plan = weeklyPlan(profile, workouts);
+  assert.equal(plan.length, 4);
+  assert.ok(plan.every(({ workout: w }) => w.level === "beginner" && !w.equipment.includes("dumbbells")));
+  assert.equal(new Set(plan.map((p) => p.workout._id)).size, 4);
+  assert.ok(weeklyPlan({ ...profile, maternity: "pregnant" }, workouts).every((p) => p.workout.type === "prenatal"));
+  assert.ok(suitable({ ...profile, level: "advanced", equipment: ["dumbbells", "bench"] }, workouts).every((w) => !["prenatal", "postnatal"].includes(w.type)));
+});
+test("no calorie target for minors or in pregnancy, no deficit when underweight", () => {
+  assert.equal(calories({ ...profile, age: 16 }), null);
+  assert.equal(calories({ ...profile, maternity: "pregnant" }), null);
+  const thin = { ...profile, weight: 45 };
+  assert.equal(calories(thin), calories({ ...thin, goal: "maintain" }));
+  assert.ok(calories(profile)! < calories({ ...profile, goal: "maintain" })!);
+});
+
+import { SCHEMA, clean } from "../src/lib/schema.ts";
+import { mondayOf, weekStreak } from "../src/lib/stats.ts";
+import { exercises } from "../src/content/exercises.ts";
+import { mealPlans, recipes } from "../src/content/meals.ts";
+import { programs } from "../src/content/workouts.ts";
+
+test("streak counts weeks and survives a week that has just begun", () => {
+  assert.equal(mondayOf("2026-01-11"), "2026-01-05");
+  assert.equal(weekStreak(["2026-01-01", "2026-01-06"], "2026-01-07"), 2);
+  assert.equal(weekStreak(["2026-01-06"], "2026-01-12"), 1);
+  assert.equal(weekStreak(["2026-01-06"], "2026-01-20"), 0);
+});
+test("all starter content passes the admin form's own validation", () => {
+  const ids = (l: { _id: string }[]) => new Set(l.map((x) => x._id));
+  const refs = { exercises: ids(exercises), workouts: ids(workouts), recipes: ids(recipes) };
+  for (const [name, docs] of Object.entries({ exercises, workouts, programs, recipes, mealPlans }))
+    for (const d of docs) assert.deepEqual(clean(SCHEMA[name as "recipes"].fields, d, refs).errors, [], d._id);
+});
+test("admin validation rejects bad input", () => {
+  const { errors } = clean(SCHEMA.exercises.fields, { name: { en: "A" }, level: "x", images: ["javascript:alert(1)", "//evil.com/a"] }, {});
+  assert.equal(errors.length, 4);
+});

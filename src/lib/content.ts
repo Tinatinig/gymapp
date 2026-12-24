@@ -1,0 +1,57 @@
+import "server-only";
+import { connection } from "next/server";
+import type { Filter } from "mongodb";
+import { col } from "./db";
+import type { CollectionName, Collections, Exercise, MealPlan, Program, Recipe, Workout } from "./types";
+
+async function all<K extends CollectionName>(name: K, filter: Filter<Collections[K]> = {}) {
+  await connection();
+  return (await (await col(name)).find(filter).sort({ _id: 1 }).toArray()) as unknown as Collections[K][];
+}
+async function byIds<K extends CollectionName>(name: K, ids: string[]) {
+  const docs = await all(name, { _id: { $in: [...new Set(ids)] } } as unknown as Filter<Collections[K]>);
+  return Object.fromEntries(docs.map((d) => [d._id, d])) as Record<string, Collections[K]>;
+}
+async function one<K extends CollectionName>(name: K, id: string) {
+  return (await byIds(name, [id]))[id] ?? null;
+}
+
+const unlocked = () => process.env.PREMIUM_UNLOCKED === "true";
+export const isLocked = (x: { premium: boolean }) => x.premium && !unlocked();
+export const premiumUnlocked = unlocked;
+
+export const listWorkouts = (): Promise<Workout[]> => all("workouts");
+
+export async function getWorkout(id: string) {
+  const workout = await one("workouts", id);
+  if (!workout) return null;
+  const exercises = isLocked(workout) ? {} : await byIds("exercises", workout.items.map((i) => i.exercise));
+  return { workout, exercises: exercises as Record<string, Exercise> };
+}
+
+export const listPrograms = (): Promise<Program[]> => all("programs");
+export async function getProgram(id: string) {
+  const program = await one("programs", id);
+  if (!program) return null;
+  return { program, workouts: isLocked(program) ? {} : await byIds("workouts", program.week) };
+}
+
+const recipeIds = (p: MealPlan) => p.days.flatMap((d) => [d.breakfast, d.lunch, d.dinner, d.snack]);
+export type PlanCard = Omit<MealPlan, "days"> & { kcal: number; allergens: string[] };
+
+/** Cards carry totals and allergens, never the recipes themselves, so locked plans stay locked. */
+export async function listMealPlans(): Promise<PlanCard[]> {
+  const [plans, recipes] = await Promise.all([all("mealPlans"), all("recipes")]);
+  const map = Object.fromEntries(recipes.map((r) => [r._id, r]));
+  return plans.map((plan) => {
+    const { days, ...card } = plan;
+    const used = recipeIds(plan).map((id) => map[id]).filter(Boolean);
+    const total = used.reduce((s, r) => s + r.kcal, 0) * plan.portion;
+    return { ...card, kcal: Math.round(total / Math.max(1, days.length) / 50) * 50, allergens: [...new Set(used.flatMap((r) => r.allergens))] };
+  });
+}
+export async function getMealPlan(id: string) {
+  const plan = await one("mealPlans", id);
+  if (!plan) return null;
+  return { plan, recipes: (isLocked(plan) ? {} : await byIds("recipes", recipeIds(plan))) as Record<string, Recipe> };
+}
