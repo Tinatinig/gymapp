@@ -10,6 +10,7 @@ const paths = {
   cycle: "M12 4a8 8 0 1 0 8 8M12 4l3-2M12 4l3 3",
   progress: "M4 19h16M6 15l4-5 3 3 5-7",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4",
+  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   back: "M14 6l-6 6 6 6", forward: "M10 6l6 6-6 6", plus: "M12 6v12M6 12h12", minus: "M6 12h12", check: "M5 12.5 10 17l9-10",
 };

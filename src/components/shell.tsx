@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { APP_NAME } from "@/lib/i18n";
+import { useSession } from "@/lib/auth-client";
 import { useApp } from "./context";
 import { Icon } from "./ui";
 
@@ -42,6 +43,17 @@ export function LangSwitch() {
   );
 }
 
+function AccountLink() {
+  const { lang, t } = useApp();
+  const { data, isPending } = useSession();
+  if (data) return null; // the account is in Settings
+  return (
+    <Link href={`/${lang}/sign-in`} className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-semibold text-rose hover:text-rose-deep ${isPending ? "invisible" : ""}`}>
+      <span className="sm:hidden"><Icon name="account" /></span><span className="sr-only sm:not-sr-only">{t("signIn")}</span>
+    </Link>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const { lang, t } = useApp();
   return (
@@ -51,6 +63,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
           <Suspense><LangSwitch /></Suspense>
+          <AccountLink />
           <Link href={`/${lang}/settings`} aria-label={t("settings")} className="grid size-11 place-items-center rounded-full text-muted hover:text-ink"><Icon name="settings" /></Link>
         </div>
       </header>

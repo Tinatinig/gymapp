@@ -5,6 +5,8 @@ import { dayName, type Key } from "@/lib/i18n";
 import { disablePush, enablePush, pushProblem, syncPush } from "@/lib/push-client";
 import type { ReminderSettings } from "@/lib/reminders";
 import { clearAll, update, useStore, type State } from "@/lib/store";
+import { useSession } from "@/lib/auth-client";
+import { AccountCard } from "./account-card";
 import { useApp } from "./context";
 import { LangSwitch } from "./shell";
 import { Choices, PageHead, Skeleton } from "./ui";
@@ -26,6 +28,7 @@ const Toggle = ({ label, text, on, onChange, children }: { label: string; text?:
 
 function Inner({ s }: { s: State }) {
   const { t, lang } = useApp();
+  const session = useSession();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Key | null>(() => (s.push ? null : (() => { const p = pushProblem(); return p === "pushDenied" ? null : p; })()));
   const r = s.reminders;
@@ -54,6 +57,7 @@ function Inner({ s }: { s: State }) {
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
       <PageHead title={t("settings")} />
+      <AccountCard />
       <section className="card flex items-center justify-between gap-4"><div><h2 className="font-semibold">{t("profile")}</h2><p className="text-sm text-muted">{t("profileText")}</p></div><Link className="btn-quiet" href={`/${lang}/onboarding`}>{t("edit")}</Link></section>
       <section className="card">
         <h2 className="font-semibold">{t("reminders")}</h2><p className="text-sm text-muted">{t("remindersText")}</p>
@@ -72,8 +76,8 @@ function Inner({ s }: { s: State }) {
         <div className="border-t border-line pt-4"><h3 className="font-semibold">{t("quiet")}</h3><p className="mb-3 text-sm text-muted">{t("quietText")}</p><div className="flex flex-wrap gap-4">{time(t("from"), r.quiet.from, (from) => set("quiet", { from }))}{time(t("to"), r.quiet.to, (to) => set("quiet", { to }))}</div></div>
       </section>
       <section className="card flex items-center justify-between"><h2 className="font-semibold">{t("language")}</h2><LangSwitch /></section>
-      <section className="card"><h2 className="font-semibold">{t("yourData")}</h2><p className="mt-1 mb-4 text-sm text-muted">{t("yourDataText")}</p>
-        <button className="btn-quiet text-rose-deep" disabled={busy} onClick={() => { if (confirm(t("deleteConfirm"))) run(async () => { if (s.push) await disablePush(); clearAll(); return null; }, "deleteFailed"); }}>{t("deleteAll")}</button></section>
+      {!session.isPending && !session.data && <section className="card"><h2 className="font-semibold">{t("yourData")}</h2><p className="mt-1 mb-4 text-sm text-muted">{t("yourDataText")}</p>
+        <button className="btn-quiet text-rose-deep" disabled={busy} onClick={() => { if (confirm(t("deleteConfirm"))) run(async () => { if (s.push) await disablePush(); clearAll(); return null; }, "deleteFailed"); }}>{t("deleteAll")}</button></section>}
     </div>
   );
 }

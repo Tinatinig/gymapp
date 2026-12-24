@@ -107,3 +107,23 @@ test("admin validation rejects bad input", () => {
   const { errors } = clean(SCHEMA.exercises.fields, { name: { en: "A" }, level: "x", images: ["javascript:alert(1)", "//evil.com/a"] }, {});
   assert.equal(errors.length, 4);
 });
+
+import { emptyState, mergeStates, parseState, toSaved, type SavedState } from "../src/lib/state.ts";
+const base = toSaved(emptyState);
+const lift = { date: "2026-01-05", exercise: "Goblet_Squat", name: { en: "a", ka: "b" }, kg: 10, reps: 10 };
+const log = (id: string) => ({ id, date: "2026-01-05", workoutId: "w", title: { en: "a", ka: "b" }, type: "yoga" as const, minutes: 10 });
+
+test("saved data survives a round trip and junk is dropped", () => {
+  const full: SavedState = { ...base, profile, periodDays: ["2026-01-01"], logs: [log("1")], water: { "2026-01-01": 3 }, body: [{ date: "2026-01-01", kg: 60, waist: 70 }], lifts: [lift, lift], program: { id: "p", title: { en: "a", ka: "b" }, week: ["w"], weeks: 4, done: 1 } };
+  assert.deepEqual(parseState(JSON.parse(JSON.stringify(full))), full);
+  for (const junk of [null, 5, [], { logs: "x", water: [], profile: { goal: "x" }, periodDays: [{ $gt: 1 }, "2026-02-30"], body: [null, { date: "2026-01-01", kg: "60" }], extra: 1 }])
+    assert.deepEqual(parseState(junk), base);
+});
+test("merging two devices loses nothing and keeps repeated sets", () => {
+  const a: SavedState = { ...base, profile, logs: [log("1")], water: { "2026-01-01": 3 }, lifts: [lift, lift], periodDays: ["2026-01-02"], body: [{ date: "2026-01-01", kg: 60 }] };
+  const b: SavedState = { ...base, profile: { ...profile, age: 40 }, logs: [log("1"), log("2")], water: { "2026-01-01": 5 }, lifts: [lift, lift, lift], periodDays: ["2026-01-01"], body: [{ date: "2026-01-01", kg: 99 }] };
+  const m = mergeStates(a, b);
+  assert.deepEqual([m.logs.length, m.water["2026-01-01"], m.lifts.length, m.periodDays.length, m.body[0].kg, m.profile!.age], [2, 5, 3, 2, 60, 28]);
+  assert.deepEqual(mergeStates(a, a), a);
+  assert.equal(mergeStates(base, { ...b, waterGoal: 10 }).waterGoal, 10);
+});

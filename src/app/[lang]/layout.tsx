@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Georgian, Noto_Serif_Georgian } from "next/font/google";
 import { notFound } from "next/navigation";
+import { AccountSync } from "@/components/account-sync";
 import { AppContext } from "@/components/context";
 import { PushSync } from "@/components/push-sync";
 import { Shell } from "@/components/shell";
@@ -33,6 +34,7 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
         <AppContext lang={lang} unlocked={premiumUnlocked()}>
           <Shell>{children}</Shell>
           <PushSync />
+          <AccountSync />
         </AppContext>
       </body>
     </html>

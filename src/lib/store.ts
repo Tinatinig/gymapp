@@ -1,35 +1,27 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import type { Profile } from "./plan";
-import { defaultReminders, type ReminderSettings } from "./reminders";
-import type { L, WorkoutType } from "./types";
+import { emptyState, parseState, toSaved, type SavedState, type State } from "./state";
+export type { ActiveProgram, BodyEntry, Lift, Log, State } from "./state";
 
-export type Log = { id: string; date: string; workoutId: string; title: L; type: WorkoutType; minutes: number };
-export type BodyEntry = { date: string; kg: number; waist?: number; hips?: number };
-export type Lift = { date: string; exercise: string; name: L; kg: number; reps: number };
-export type ActiveProgram = { id: string; title: L; week: string[]; weeks: number; done: number };
-export type State = {
-  profile: Profile | null; periodDays: string[]; logs: Log[]; water: Record<string, number>; waterGoal: number;
-  body: BodyEntry[]; lifts: Lift[]; reminders: ReminderSettings; push: boolean; program: ActiveProgram | null;
-};
+const KEY = "nami:v1", SYNC = "nami:sync";
+/** Which account this browser's data belongs to, the last version it saw, and whether there are unsaved changes. */
+export type SyncMeta = { userId: string; rev: number; dirty: boolean };
 
-const KEY = "nami:v1";
-const empty: State = {
-  profile: null, periodDays: [], logs: [], water: {}, waterGoal: 8, body: [], lifts: [],
-  reminders: defaultReminders, push: false, program: null,
-};
 let cache: State | null = null;
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((f) => f());
 
-function read(): State {
-  if (cache) return cache;
-  try {
-    cache = { ...empty, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-  } catch {
-    cache = empty;
-  }
-  return cache!;
+function stored(key: string) {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
 }
+export function read(): State {
+  if (cache) return cache;
+  const raw = stored(KEY);
+  return (cache = raw ? { ...parseState(raw), push: raw.push === true } : emptyState);
+}
+export const readSync = (): SyncMeta | null => stored(SYNC);
+export const writeSync = (m: SyncMeta) => localStorage.setItem(SYNC, JSON.stringify(m));
+
 function subscribe(fn: () => void) {
   const onStorage = (e: StorageEvent) => {
     if (e.key === KEY || e.key === null) { cache = null; fn(); }
@@ -38,16 +30,28 @@ function subscribe(fn: () => void) {
   window.addEventListener("storage", onStorage);
   return () => { listeners.delete(fn); window.removeEventListener("storage", onStorage); };
 }
+function write(s: State) {
+  cache = s;
+  localStorage.setItem(KEY, JSON.stringify(s));
+}
 export function update(patch: Partial<State> | ((s: State) => Partial<State>)) {
   const s = read();
-  cache = { ...s, ...(typeof patch === "function" ? patch(s) : patch) };
-  localStorage.setItem(KEY, JSON.stringify(cache));
-  listeners.forEach((f) => f());
+  write({ ...s, ...(typeof patch === "function" ? patch(s) : patch) });
+  const meta = readSync();
+  if (meta && !meta.dirty) writeSync({ ...meta, dirty: true });
+  notify();
+}
+/** Takes over a version from the account. This device keeps its own notification switch. */
+export function replaceState(s: SavedState) {
+  if (JSON.stringify(s) === JSON.stringify(toSaved(read()))) return;
+  write({ ...s, push: read().push });
+  notify();
 }
 export function clearAll() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(SYNC);
   cache = null;
-  listeners.forEach((f) => f());
+  notify();
 }
 /** Null while rendering on the server and during hydration, so date-based UI only runs in the browser. */
 export const useStore = () => useSyncExternalStore<State | null>(subscribe, read, () => null);

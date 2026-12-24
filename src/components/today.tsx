@@ -23,7 +23,8 @@ function Welcome() {
         <h1 className="display text-4xl sm:text-5xl">{t("tagline")}</h1>
         <p className="mt-4 max-w-md text-lg text-muted">{t("welcomeText")}</p>
         <div className="mt-6 flex flex-wrap gap-3"><Link className="btn" href={`/${lang}/onboarding`}>{t("start")}</Link><Link className="btn-quiet" href={`/${lang}/workouts`}>{t("browseFirst")}</Link></div>
-        <p className="mt-4 text-sm text-muted">{t("localNote")}</p>
+        <p className="mt-3">{t("haveAccount")} <Link className="inline-flex min-h-11 items-center font-semibold text-rose" href={`/${lang}/sign-in`}>{t("signIn")}</Link></p>
+        <p className="text-sm text-muted">{t("localNote")}</p>
       </div>
       <Photo images={pic("Dead_Bug")} alt="" missing="" className="rounded-[2rem]" />
     </section>

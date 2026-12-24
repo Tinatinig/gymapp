@@ -1,7 +1,7 @@
 # Nami
 
 A fitness web app for women: workouts, programs, meal plans, cycle tracking and reminders, in Georgian and English.
-Next.js (App Router), MongoDB, Web Push.
+Next.js (App Router), MongoDB, Better Auth, Web Push.
 
 ## Run it locally
 
@@ -16,14 +16,14 @@ The admin page is at `/admin`. Its password is `ADMIN_PASSWORD` in `.env.local`.
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Tests for cycle, plan, reminder and content rules |
+| `npm test` | Tests for cycle, plan, reminder, content and account data rules |
 | `npm run typecheck`, `npm run lint` | Code checks |
-| `npm run seed` | Adds missing starter content to the database in `.env.local`. `-- --overwrite` resets starter items to the original text |
+| `npm run seed` | Adds missing starter content and account indexes to the database in `.env.local`. `-- --overwrite` resets starter items to the original text |
 
 ## Deploy to Vercel
 
 1. Create a MongoDB Atlas cluster. Vercel has no fixed addresses on most plans, so Atlas must allow access from anywhere (`0.0.0.0/0`); use a long database password.
-2. Put the Atlas address in `.env.local` as `MONGODB_URI`, then run `npm run seed` once.
+2. Run `npm run atlas -- 'mongodb+srv://<user>:<db_password>@<host>/'`, leaving `<db_password>` as it is. It asks for the password, saves the address in `.env.local` and runs `npm run seed`. The indexes it creates keep emails unique, so do not skip it.
 3. Import the project in Vercel and add every variable from `.env.example`. Use new secrets, not the local ones. Create push keys with `npx web-push generate-vapid-keys`; changing them later disconnects existing subscribers.
 4. Create a job at an external scheduler (for example cron-job.org): `GET https://<your-site>/api/cron` every 5 minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
 
@@ -31,13 +31,15 @@ The admin page is at `/admin`. Its password is `ADMIN_PASSWORD` in `.env.local`.
 
 ## How it works
 
-- **No accounts yet.** Profile, cycle, workouts and weights live in the browser (`src/lib/store.ts`). Clearing browser data deletes them.
-- **What the server stores about a user:** only if she turns on notifications: the push address, language, time zone, reminder settings and next expected period date.
-- **Premium** is a lock without payment. Locked programs and meal plans are never sent to the browser. The weekly plan and phase tips are hidden in the interface only, until accounts exist.
+- **Accounts are optional.** Without one, profile, cycle, workouts and weights live only in the browser (`src/lib/store.ts`). With one, the browser copy is also saved to MongoDB (`src/lib/sync.ts`, `src/app/api/state`), one document per user in `userState`. If two devices change data at once, the versions are merged. An entry removed on one device can come back if the other device had unsaved changes.
+- **Sign-in** is email and password through Better Auth (`src/lib/auth.ts`). No emails are sent, so addresses are not verified and there is no "forgot password" yet.
+- **What the server stores about a user:** with an account, her name, email, password hash, sessions and app data; deleting the account in Settings removes them. With notifications on, also the push address, language, time zone, reminder settings and next expected period date.
+- **Premium** is a lock without payment. Locked programs and meal plans are never sent to the browser. The weekly plan and phase tips are hidden in the interface only.
 - **Content** is edited in `/admin`. Starter content is in `src/content`.
 
 ## Before a public launch
 
 - Have a qualified professional review the prenatal and postnatal workouts, and a native editor review the Georgian text.
 - Replace the exercise photos. They come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense), but check where the photos originally came from before commercial use.
+- Connect an email service for password reset and email verification.
 - Add a privacy policy. Cycle data is sensitive health data in many countries.
