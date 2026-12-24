@@ -7,13 +7,18 @@ const https = (host?: string) => (host ? `https://${host}` : undefined);
 
 async function create() {
   if (!process.env.BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET is not set. See .env.example.");
-  const { BETTER_AUTH_URL, VERCEL_PROJECT_PRODUCTION_URL, VERCEL_URL, VERCEL_BRANCH_URL } = process.env;
+  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, BETTER_AUTH_URL, VERCEL_PROJECT_PRODUCTION_URL, VERCEL_URL, VERCEL_BRANCH_URL } = process.env;
   return betterAuth({
     database: mongodbAdapter(await db()),
     baseURL: BETTER_AUTH_URL || https(VERCEL_PROJECT_PRODUCTION_URL) || "http://localhost:3000",
     // Preview deployments have their own addresses.
     trustedOrigins: [https(VERCEL_URL), https(VERCEL_BRANCH_URL)].filter((x) => x !== undefined),
     emailAndPassword: { enabled: true, minPasswordLength: 8, maxPasswordLength: 128 },
+    // A Google account is not joined to a password account with the same email: that email was never
+    // verified, so someone else could have registered it first. Better Auth refuses this by default.
+    socialProviders: GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+      ? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET, prompt: "select_account" } } : {},
+    account: { encryptOAuthTokens: true },
     // Serverless instances do not share memory, so attempts are counted in the database.
     rateLimit: { storage: "database" },
     user: {

@@ -10,6 +10,17 @@ stop() { echo; echo "STOPPED: $1"; exit 1; }
 
 command -v npx >/dev/null || stop "Node.js was not found."
 [ -f .env.vercel ] || stop ".env.vercel is missing."
+if grep -q '^GOOGLE_CLIENT_SECRET=$' .env.vercel; then
+  read -r -s -p "Paste the Google client secret (it stays invisible), then press ENTER: " google; echo
+  google=$(printf '%s' "$google" | tr -d '[:space:]')
+  case $google in GOCSPX-*) ;; *) stop "a Google client secret starts with GOCSPX-. Nothing was changed." ;; esac
+  case $google in *[!A-Za-z0-9_-]*) stop "the secret has unexpected characters. Nothing was changed." ;; esac
+  for f in .env.vercel .env.local; do
+    # The shell writes the value itself, so it never shows in the process list.
+    rest=$(grep -v '^GOOGLE_CLIENT_SECRET=' "$f") && printf '%s\nGOOGLE_CLIENT_SECRET=%s\n' "$rest" "$google" > "$f"
+  done
+  echo "Secret saved on this computer."
+fi
 read -r -p "Press the ENTER key to connect the live site (sends .env.vercel to the Vercel project gymapp): "
 echo "1/4 Signing in to Vercel (approve it in the browser if asked)..."
 vc whoami </dev/null >/dev/null 2>&1 || vc login || stop "Vercel sign-in did not finish."
@@ -19,7 +30,7 @@ while IFS= read -r line <&3 || [ -n "$line" ]; do
   key=${line%%=*}; value=${line#*=}
   [ -n "$key" ] && [ "$key" != "$line" ] || continue
   case $key in
-    MONGODB_DB|NEXT_PUBLIC_*|VAPID_SUBJECT|PREMIUM_UNLOCKED|BETTER_AUTH_URL) type=config ;;
+    MONGODB_DB|NEXT_PUBLIC_*|VAPID_SUBJECT|PREMIUM_UNLOCKED|BETTER_AUTH_URL|GOOGLE_CLIENT_ID) type=config ;;
     *) type=secret ;;
   esac
   # The value goes through stdin, so it never shows in the process list.

@@ -13,7 +13,8 @@ export function AccountCard() {
   const { data, isPending } = useSession();
   const [msg, setMsg] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  // Which form to show: accounts made with Google have no password to ask for.
+  const [deleting, setDeleting] = useState<"password" | "google" | null>(null);
   useEffect(() => {
     const failed = () => setMsg("syncFailed"), ok = () => setMsg((m) => (m === "syncFailed" ? null : m));
     window.addEventListener("account-sync-failed", failed);
@@ -42,12 +43,18 @@ export function AccountCard() {
     clearAll();
     return null;
   });
-  const remove = (password: string) => act(async () => {
+  const askDelete = () => act(async () => {
+    const { data: accounts, error } = await authClient.listAccounts();
+    if (error) return authError(error);
+    setDeleting(accounts.some((a) => a.providerId === "credential") ? "password" : "google");
+    return null;
+  });
+  const remove = (password?: string) => act(async () => {
     if (read().push) await disablePush();
     const { error } = await authClient.deleteUser({ password });
     if (error) return authError(error);
     clearAll();
-    setDeleting(false);
+    setDeleting(null);
     return null;
   });
 
@@ -57,12 +64,12 @@ export function AccountCard() {
       <p className="mt-3 text-sm text-muted">{t("accountData")}</p>
       <p role="status" className={msg ? "mt-4 rounded-2xl bg-sand px-4 py-3 text-sm" : ""}>{msg && t(msg)}</p>
       {deleting ? (
-        <form className="mt-4 grid gap-3 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); remove(String(new FormData(e.currentTarget).get("password"))); }}>
-          <p className="text-sm">{t("deleteAccountText")}</p>
-          <label><span className="label">{t("password")}</span><input className="input" type="password" name="password" autoComplete="current-password" required /></label>
-          <div className="flex flex-wrap gap-3"><button className="btn" disabled={busy}>{t("deleteAccount")}</button><button type="button" className="btn-quiet" onClick={() => setDeleting(false)}>{t("cancel")}</button></div>
+        <form className="mt-4 grid gap-3 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); remove(new FormData(e.currentTarget).get("password")?.toString()); }}>
+          <p className="text-sm">{t(deleting === "password" ? "deleteAccountText" : "deleteAccountGoogle")}</p>
+          {deleting === "password" && <label><span className="label">{t("password")}</span><input className="input" type="password" name="password" autoComplete="current-password" required /></label>}
+          <div className="flex flex-wrap gap-3"><button className="btn" disabled={busy}>{t("deleteAccount")}</button><button type="button" className="btn-quiet" onClick={() => setDeleting(null)}>{t("cancel")}</button></div>
         </form>
-      ) : <button className="mt-2 min-h-11 text-sm font-semibold text-rose-deep" onClick={() => setDeleting(true)}>{t("deleteAccount")}</button>}
+      ) : <button className="mt-2 min-h-11 text-sm font-semibold text-rose-deep" disabled={busy} onClick={askDelete}>{t("deleteAccount")}</button>}
     </section>
   );
 }

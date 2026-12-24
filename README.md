@@ -18,12 +18,12 @@ The admin page is at `/admin`. Its password is `ADMIN_PASSWORD` in `.env.local`.
 | --- | --- |
 | `npm test` | Tests for cycle, plan, reminder, content and account data rules |
 | `npm run typecheck`, `npm run lint` | Code checks |
-| `npm run seed` | Adds missing starter content and account indexes to the database in `.env.local`. `-- --overwrite` resets starter items to the original text |
+| `npm run seed` | Adds missing starter content to the database in `.env.local`. `-- --overwrite` resets starter items to the original text |
 
 ## Deploy to Vercel
 
 1. Create a MongoDB Atlas cluster. Vercel has no fixed addresses on most plans, so Atlas must allow access from anywhere (`0.0.0.0/0`); use a long database password.
-2. Run `npm run atlas -- 'mongodb+srv://<user>:<db_password>@<host>/'`, leaving `<db_password>` as it is. It asks for the password, saves the address in `.env.local` and runs `npm run seed`. The indexes it creates keep emails unique, so do not skip it.
+2. Run `npm run atlas -- 'mongodb+srv://<user>:<db_password>@<host>/'`, leaving `<db_password>` as it is. It asks for the password, saves the address in `.env.local` and runs `npm run seed`.
 3. Import the project in Vercel and add every variable from `.env.example`. Use new secrets, not the local ones. Create push keys with `npx web-push generate-vapid-keys`; changing them later disconnects existing subscribers.
 4. Create a job at an external scheduler (for example cron-job.org): `GET https://<your-site>/api/cron` every 5 minutes, with the header `Authorization: Bearer <CRON_SECRET>`.
 
@@ -34,7 +34,7 @@ To change settings on the live site later, edit `.env.vercel` (git-ignored) and 
 ## How it works
 
 - **Accounts are optional.** Without one, profile, cycle, workouts and weights live only in the browser (`src/lib/store.ts`). With one, the browser copy is also saved to MongoDB (`src/lib/sync.ts`, `src/app/api/state`), one document per user in `userState`. If two devices change data at once, the versions are merged. An entry removed on one device can come back if the other device had unsaved changes.
-- **Sign-in** is email and password through Better Auth (`src/lib/auth.ts`). No emails are sent, so addresses are not verified and there is no "forgot password" yet.
+- **Sign-in** is email and password, or Google, through Better Auth (`src/lib/auth.ts`). The Google button appears when both `GOOGLE_` settings are set; they are read at build time. Google is not joined to an existing password account with the same email, because that email was never verified. No emails are sent, so addresses are not verified and there is no "forgot password" yet.
 - **What the server stores about a user:** with an account, her name, email, password hash, sessions and app data; deleting the account in Settings removes them. With notifications on, also the push address, language, time zone, reminder settings and next expected period date.
 - **Premium** is a lock without payment. Locked programs and meal plans are never sent to the browser. The weekly plan and phase tips are hidden in the interface only.
 - **Content** is edited in `/admin`. Starter content is in `src/content`.

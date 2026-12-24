@@ -19,13 +19,8 @@ export async function seed(uri: string, dbName = "nami", overwrite = false) {
       const r = await db.collection<Doc>(name).bulkWrite(ops);
       console.log(`${name}: ${r.upsertedCount} added, ${r.modifiedCount} reset`);
     }
-    // Accounts: one per email, fast lookups, and expired sessions clean themselves up.
-    await db.collection("user").createIndex({ email: 1 }, { unique: true });
-    await db.collection("session").createIndex({ token: 1 }, { unique: true });
-    await db.collection("session").createIndex({ userId: 1 });
+    // Better Auth creates its own indexes. This one makes expired sessions clean themselves up.
     await db.collection("session").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-    await db.collection("account").createIndex({ userId: 1 });
-    await db.collection("rateLimit").createIndex({ key: 1 });
     console.log("indexes: ready");
   } finally {
     await client.close();
