@@ -1,5 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { today } from "./dates";
 import { emptyState, parseState, toSaved, type SavedState, type State } from "./state";
 export type { ActiveProgram, BodyEntry, Lift, Log, State } from "./state";
 
@@ -53,5 +54,13 @@ export function clearAll() {
   cache = null;
   notify();
 }
+function onNewDay(fn: () => void) {
+  const id = setInterval(fn, 30_000);
+  document.addEventListener("visibilitychange", fn);
+  return () => { clearInterval(id); document.removeEventListener("visibilitychange", fn); };
+}
+/** Today's date, also after midnight on a page left open, so nothing new is saved to yesterday. */
+export const useToday = () => useSyncExternalStore(onNewDay, today, () => "");
+
 /** Null while rendering on the server and during hydration, so date-based UI only runs in the browser. */
 export const useStore = () => useSyncExternalStore<State | null>(subscribe, read, () => null);

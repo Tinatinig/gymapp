@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { APP_NAME } from "@/lib/i18n";
+import { APP_NAME, LANG_NAMES, LANGS } from "@/lib/i18n";
 import { useSession } from "@/lib/auth-client";
 import { useApp } from "./context";
+import { Flag } from "./flag";
 import { Icon } from "./ui";
 
 const TABS = [["today", ""], ["workouts", "/workouts"], ["meals", "/meals"], ["cycle", "/cycle"], ["progress", "/progress"]] as const;
@@ -22,7 +23,7 @@ function Tabs() {
           return (
             <li key={key} className="min-w-0 flex-1 md:flex-none">
               <Link href={`/${lang}${href}`} aria-current={on ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.69rem] min-[360px]:text-xs md:min-h-11 md:rounded-full md:px-4 md:text-sm ${on ? "font-semibold text-rose md:bg-blush" : "text-muted hover:text-ink"}`}>
+                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.69rem] min-[360px]:text-xs md:min-h-11 md:rounded-full md:px-4 md:text-sm ${on ? "font-semibold text-rose md:bg-card" : "text-muted hover:text-ink"}`}>
                 <span className={`rounded-full px-4 py-0.5 transition-colors md:hidden ${on ? "bg-blush" : ""}`}><Icon name={key} /></span>{t(key)}
               </Link>
             </li>
@@ -33,15 +34,34 @@ function Tabs() {
   );
 }
 
-export function LangSwitch() {
+/** One link per language to the same page. A full page load, so the document language changes too. */
+export function LangLinks({ className = "" }: { className?: string }) {
   const { lang } = useApp();
-  const path = usePathname();
-  const other = lang === "ka" ? "en" : "ka";
+  const rest = usePathname().slice(3);
   return (
-    <a href={`/${other}${path.slice(3)}`} hrefLang={other} lang={other} className="grid min-h-11 place-items-center rounded-full px-3 text-sm font-semibold text-muted hover:text-ink"
-      onClick={() => { document.cookie = `lang=${other};path=/;max-age=31536000;samesite=lax`; }}>
-      {other === "ka" ? "ქართული" : "English"}
-    </a>
+    <ul className={className}>
+      {LANGS.map((l) => (
+        <li key={l}>
+          <a href={`/${l}${rest}`} hrefLang={l} lang={l} aria-current={l === lang ? "true" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 hover:bg-blush ${l === lang ? "font-semibold text-rose" : ""}`}
+            onClick={() => { document.cookie = `lang=${l};path=/;max-age=31536000;samesite=lax`; }}>
+            <Flag lang={l} />{LANG_NAMES[l]}{l === lang && <span className="ml-auto pl-2"><Icon name="check" size={18} /></span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LangMenu() {
+  const { lang, t } = useApp();
+  return (
+    <>
+      <button type="button" popoverTarget="lang-menu" aria-label={`${t("language")}: ${LANG_NAMES[lang]}`} className="flex min-h-11 min-w-11 items-center justify-center gap-0.5 rounded-full px-2 text-muted hover:text-ink">
+        <Flag lang={lang} /><Icon name="down" size={16} />
+      </button>
+      <div id="lang-menu" popover="auto" className="lang-menu"><LangLinks /></div>
+    </>
   );
 }
 
@@ -64,7 +84,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Link href={`/${lang}`} className="display mr-auto py-2 text-[1.7rem] text-rose">{APP_NAME}</Link>
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
-          <Suspense><LangSwitch /></Suspense>
+          <Suspense><LangMenu /></Suspense>
           <AccountLink />
           <Link href={`/${lang}/settings`} aria-label={t("settings")} className="grid size-11 place-items-center rounded-full text-muted hover:text-ink"><Icon name="settings" /></Link>
         </div>

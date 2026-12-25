@@ -4,8 +4,8 @@ import { exercises } from "../src/content/exercises.ts";
 import { recipes } from "../src/content/meals.ts";
 import { workouts } from "../src/content/workouts.ts";
 import { CLIPS } from "../src/lib/media.ts";
-import { buildMeals, buildWorkout, contains, exercisePool, type RawMeals, type RawRecipe } from "../src/lib/personal.ts";
-import type { Profile } from "../src/lib/plan.ts";
+import { buildMeals, buildSwap, buildWorkout, contains, exercisePool, swapKcal, type RawMeals, type RawRecipe } from "../src/lib/personal.ts";
+import { calories, type Profile } from "../src/lib/plan.ts";
 import { ALLERGENS } from "../src/lib/types.ts";
 
 const profile: Profile = { goal: "maintain", level: "beginner", days: 3, equipment: [], age: 28, height: 165, weight: 65, cycleLength: 28, periodLength: 5, maternity: "none", diet: "any", allergies: [] };
@@ -32,7 +32,7 @@ test("workout is limited to valid exercises and sane numbers", () => {
     item("Bodyweight_Squat", { reps: 1 }), item("Crunches", { sets: 2 }), item("Superman", { reps: 0 })]), profile, poolOf(), "id1")!;
   assert.deepEqual(w.items, [
     { exercise: "Plank", sets: 5, rest: 120, reps: 0, secs: 120 }, { exercise: "Crunches", sets: 3, rest: 0, reps: 30, secs: 0 }, { exercise: "Bodyweight_Squat", sets: 3, rest: 30, reps: 4, secs: 0 }]);
-  assert.deepEqual([w._id, w.type, w.level, w.premium, w.title, w.equipment], ["id1", "pilates", "beginner", true, { en: "Core", ka: "Core" }, ["mat"]]);
+  assert.deepEqual([w._id, w.type, w.level, w.premium, w.title, w.equipment], ["id1", "pilates", "beginner", true, { en: "Core", ka: "Core", es: "Core" }, ["mat"]]);
   assert.ok(w.minutes > 0 && w.muscles.includes("core"));
   assert.equal(buildWorkout(raw(ids().slice(0, 14).map((id) => item(id))), profile, poolOf(), "x")!.items.length, 10);
 });
@@ -55,7 +55,7 @@ test("good meals become days and recipes", () => {
   assert.ok(!("reason" in r));
   assert.equal(Object.keys(r.recipes).length, 12);
   assert.deepEqual(r.days[0], { breakfast: "d1-breakfast", lunch: "d1-lunch", dinner: "d1-dinner", snack: "d1-snack" });
-  assert.deepEqual(r.recipes["d3-lunch"].ingredients, { en: ["100 g rice"], ka: ["100 g rice"] });
+  assert.deepEqual(r.recipes["d3-lunch"].ingredients, { en: ["100 g rice"], ka: ["100 g rice"], es: ["100 g rice"] });
 });
 test("meals outside the calorie range or with broken numbers are refused", () => {
   assert.match(check({}, {}, 0.7), /day 1 has 1260 kcal/);
@@ -83,36 +83,49 @@ test("allergens and diet are enforced even when the model does not declare them"
 });
 
 const yes: Record<string, string[]> = {
-  dairy: ["200 ml milk", "lactose-free milk", "goat's cheese", "Butter, free-range eggs", "30 g butter", "peanut butter and milk", "თხის რძე", "50 გ ყველი", "კარაქი", "მაწვნის სოუსი", "ნაღები", "soy milk or cow's milk"],
-  eggs: ["2 eggs", "1 large free-range egg", "egg noodles", "mayonnaise", "2 კვერცხი", "კვერცხის ცილა"],
-  gluten: ["wheat flour", "2 slices of bread", "oats", "soy sauce", "2 ნაჭერი პური", "ხორბლის ფქვილი", "შვრია", "მაკარონი", "almond flour bread", "სოიოს სოუსი"],
-  nuts: ["almond milk", "peanut butter", "pine nuts", "ნიგვზის ფქვილი", "თხილი", "ნუშის რძე", "კაკალი"],
-  fish: ["1 tin tuna", "swordfish", "shrimp", "ორაგული", "თინუსი", "კალმახი"],
-  soy: ["soy sauce", "tofu", "სოიოს რძე", "ტოფუ"],
-  sesame: ["tahini", "sesame seeds", "სეზამი", "ქუნჯუთი", "ჰუმუსი"],
-  meat: ["chicken breast", "chicken without skin", "ham", "minced beef", "ქათამი კანის გარეშე", "უკანო ბარკალი", "საქონლის ხორცი", "ღორის ფარში", "ძეხვი", "ლორი"],
-  honey: ["honey", "1 ჩ/კ თაფლი"],
+  dairy: ["200 ml de leche", "leche sin lactosa", "queso feta", "mantequilla de cacahuete y leche", "yogur natural", "requesón", "200 ml milk", "lactose-free milk", "goat's cheese", "Butter, free-range eggs", "30 g butter", "peanut butter and milk", "თხის რძე", "50 გ ყველი", "კარაქი", "მაწვნის სოუსი", "ნაღები", "soy milk or cow's milk"],
+  eggs: ["2 huevos", "tortilla francesa", "2 eggs", "1 large free-range egg", "egg noodles", "mayonnaise", "2 კვერცხი", "კვერცხის ცილა"],
+  gluten: ["2 rebanadas de pan", "harina de trigo", "avena", "salsa de soja", "cuscús", "wheat flour", "2 slices of bread", "oats", "soy sauce", "2 ნაჭერი პური", "ხორბლის ფქვილი", "შვრია", "მაკარონი", "almond flour bread", "სოიოს სოუსი"],
+  nuts: ["leche de almendras", "15 g de nueces", "crema de cacahuete", "almond milk", "peanut butter", "pine nuts", "ნიგვზის ფქვილი", "თხილი", "ნუშის რძე", "კაკალი"],
+  fish: ["1 lata de atún", "gambas", "salmón", "1 tin tuna", "swordfish", "shrimp", "ორაგული", "თინუსი", "კალმახი"],
+  soy: ["bebida de soja", "soy sauce", "tofu", "სოიოს რძე", "ტოფუ"],
+  sesame: ["semillas de sésamo", "tahini", "sesame seeds", "სეზამი", "ქუნჯუთი", "ჰუმუსი"],
+  meat: ["pechuga de pollo", "pollo sin piel", "jamón", "carne picada", "chicken breast", "chicken without skin", "ham", "minced beef", "ქათამი კანის გარეშე", "უკანო ბარკალი", "საქონლის ხორცი", "ღორის ფარში", "ძეხვი", "ლორი"],
+  honey: ["1 cdta. de miel", "honey", "1 ჩ/კ თაფლი"],
 };
 const no: Record<string, string[]> = {
-  dairy: ["coconut milk", "coconut cream", "soy milk", "unsweetened almond milk", "peanut butter", "butternut squash", "butter beans", "plant-based milk", "vegan cheese", "dairy-free", "creamy beans", "ქოქოსის რძე", "სოიოს რძე", "არაქისის კარაქი", "ყველაფერი ერთად", "ფეტვი", "eggplant"],
-  eggs: ["1 eggplant", "eggless pasta", "egg-free noodles", "vegan mayonnaise", "ბადრიჯანი", "კვერცხის გარეშე"],
-  gluten: ["buckwheat", "buckwheat flour", "rice flour", "rice noodles", "gluten-free bread", "bunch of parsley", "toasted seeds", "წიწიბურა", "სიმინდის ფქვილი", "უგლუტენო პური", "ტომატის პასტა", "გოგრის პიურე"],
-  nuts: ["coconut", "nutmeg", "butternut squash", "nutritional yeast", "კაკაო", "მუსკატის კაკალი"],
-  fish: ["oyster mushrooms", "coddled", "კალმახა სოკო"],
-  soy: ["beans", "ლობიო"],
-  sesame: ["sunflower seeds", "მზესუმზირის თესლი"],
-  meat: ["minced garlic", "hamachi greens", "beef tomatoes", "chicken eggs", "vegan sausage", "gooseberries", "meatless", "ქათმის კვერცხი", "ცხვრის ყველი", "ფარშირებული წიწაკა", "ბატატი", "სოიოს ხორცი"],
-  honey: ["honeydew melon", "sugar"],
+  dairy: ["leche de coco", "bebida de avena", "mantequilla de cacahuete", "queso vegano", "lechuga", "coconut milk", "coconut cream", "soy milk", "unsweetened almond milk", "peanut butter", "butternut squash", "butter beans", "plant-based milk", "vegan cheese", "dairy-free", "creamy beans", "ქოქოსის რძე", "სოიოს რძე", "არაქისის კარაქი", "ყველაფერი ერთად", "ფეტვი", "eggplant"],
+  eggs: ["sin huevo", "1 eggplant", "eggless pasta", "egg-free noodles", "vegan mayonnaise", "ბადრიჯანი", "კვერცხის გარეშე"],
+  gluten: ["trigo sarraceno", "harina de maíz", "pan sin gluten", "pasta de tomate", "fideos de arroz", "pan-fried tofu", "buckwheat", "buckwheat flour", "rice flour", "rice noodles", "gluten-free bread", "bunch of parsley", "toasted seeds", "წიწიბურა", "სიმინდის ფქვილი", "უგლუტენო პური", "ტომატის პასტა", "გოგრის პიურე"],
+  nuts: ["nuez moscada", "coconut", "nutmeg", "butternut squash", "nutritional yeast", "კაკაო", "მუსკატის კაკალი"],
+  fish: ["setas ostra", "cebolla dorada", "oyster mushrooms", "coddled", "კალმახა სოკო"],
+  soy: ["alubias", "beans", "ლობიო"],
+  sesame: ["semillas de girasol", "sunflower seeds", "მზესუმზირის თესლი"],
+  meat: ["huevos de pato", "salchicha vegana", "tomates", "minced garlic", "hamachi greens", "beef tomatoes", "chicken eggs", "vegan sausage", "gooseberries", "meatless", "ქათმის კვერცხი", "ცხვრის ყველი", "ფარშირებული წიწაკა", "ბატატი", "სოიოს ხორცი"],
+  honey: ["melón", "honeydew melon", "sugar"],
 };
 test("food words find real hits and skip lookalikes", () => {
   for (const [g, list] of Object.entries(yes)) for (const s of list) assert.ok(contains(g, s), `${g} must match "${s}"`);
   for (const [g, list] of Object.entries(no)) for (const s of list) assert.ok(!contains(g, s), `${g} must not match "${s}"`);
 });
-test("food words agree with the labels of our own recipes in both languages", () => {
-  for (const r of recipes) for (const lang of ["en", "ka"] as const) {
+test("food words agree with the labels of our own recipes in every language", () => {
+  for (const r of recipes) for (const lang of ["en", "ka", "es"] as const) {
     const has = (g: string) => r.ingredients[lang].some((line) => contains(g, line));
     for (const a of ALLERGENS) assert.equal(has(a), r.allergens.includes(a), `${r._id} ${lang} ${a}`);
     assert.equal(has("meat") || has("fish"), r.diet === "any", `${r._id} ${lang} meat`);
     assert.equal(has("meat") || has("fish") || has("dairy") || has("eggs") || has("honey"), r.diet !== "vegan", `${r._id} ${lang} vegan`);
   }
+});
+test("a replacement dish brings the day to her calories and keeps her rules", () => {
+  const target = calories(profile)!;
+  assert.equal(swapKcal(profile, 500, target - 520), 520);
+  assert.equal(swapKcal(profile, 500, target), 375);
+  assert.equal(swapKcal(profile, 500, 0), 625);
+  assert.equal(swapKcal({ ...profile, maternity: "pregnant" }, 500, 0), 500);
+  const swap = (o: Partial<RawRecipe>, p: Partial<Profile> = {}) => { const r = buildSwap(food(500, { title: "New", ...o }), { ...profile, ...p }, "id", 500, recipes[0]); return "reason" in r ? r.reason : r.photo ?? "ok"; };
+  assert.equal(swap({ photo: "tofu-rice" }), "tofu-rice");
+  assert.equal(swap({ photo: "nope" }), "ok");
+  assert.match(swap({ kcal: 700 }), /close to 500/);
+  assert.match(swap({ title: recipes[0].title.es }), /same dish/);
+  assert.match(swap({ ingredients: ["200 ml de leche"] }, { allergies: ["dairy"] }), /dairy/);
 });

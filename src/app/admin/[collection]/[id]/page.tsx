@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminForm } from "@/components/admin-form";
 import { PageHead } from "@/components/ui";
+import { withSpanish } from "@/content/es";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { isCollection, SCHEMA } from "@/lib/schema";
@@ -18,7 +19,7 @@ export default async function Page({ params }: PageProps<"/admin/[collection]/[i
   return (
     <>
       <PageHead title={isNew ? `New: ${SCHEMA[collection].label.toLowerCase()}` : (doc!.title ?? doc!.name)!.en} back={`/admin/${collection}`} backLabel={SCHEMA[collection].label} />
-      <AdminForm key={id} collection={collection} id={isNew ? null : id} initial={(doc ?? {}) as Record<string, unknown>} options={options} />
+      <AdminForm key={id} collection={collection} id={isNew ? null : id} initial={(doc ? withSpanish(doc) : {}) as Record<string, unknown>} options={options} />
     </>
   );
 }

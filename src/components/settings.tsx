@@ -8,7 +8,7 @@ import { clearAll, update, useStore, type State } from "@/lib/store";
 import { useSession } from "@/lib/auth-client";
 import { AccountCard } from "./account-card";
 import { useApp } from "./context";
-import { LangSwitch } from "./shell";
+import { LangLinks } from "./shell";
 import { Choices, PageHead, Skeleton } from "./ui";
 
 export function Settings() {
@@ -75,7 +75,7 @@ function Inner({ s }: { s: State }) {
         <Toggle label={t("r_period")} text={t("r_periodText")} on={r.period.on} onChange={(on) => set("period", { on })} />
         <div className="border-t border-line pt-4"><h3 className="font-semibold">{t("quiet")}</h3><p className="mb-3 text-sm text-muted">{t("quietText")}</p><div className="flex flex-wrap gap-4">{time(t("from"), r.quiet.from, (from) => set("quiet", { from }))}{time(t("to"), r.quiet.to, (to) => set("quiet", { to }))}</div></div>
       </section>
-      <section className="card flex items-center justify-between"><h2 className="font-semibold">{t("language")}</h2><LangSwitch /></section>
+      <section className="card"><h2 className="mb-2 font-semibold">{t("language")}</h2><LangLinks className="-mx-3" /></section>
       {!session.isPending && !session.data && <section className="card"><h2 className="font-semibold">{t("yourData")}</h2><p className="mt-1 mb-4 text-sm text-muted">{t("yourDataText")}</p>
         <button className="btn-quiet text-rose-deep" disabled={busy} onClick={() => { if (confirm(t("deleteConfirm"))) run(async () => { if (s.push) await disablePush(); clearAll(); return null; }, "deleteFailed"); }}>{t("deleteAll")}</button></section>}
     </div>

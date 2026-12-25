@@ -35,7 +35,8 @@ type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && v >= lo && v <= hi;
 const str = (v: unknown, max = 200): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
-const text = (v: unknown): L | null => { const x = rec(v); return str(x.en) && str(x.ka) ? { en: x.en, ka: x.ka } : null; };
+/** Records saved before Spanish was added have no `es`. */
+const text = (v: unknown): L | null => { const x = rec(v); return str(x.en) && str(x.ka) ? { en: x.en, ka: x.ka, es: str(x.es) ? x.es : x.en } : null; };
 const time = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const oneOf = <V,>(v: unknown, options: readonly V[]): v is V => options.includes(v as V);
 /** Keeps valid entries only, so one bad row never costs the rest. */
@@ -94,6 +95,7 @@ export function mergeStates(a: SavedState, b: SavedState): SavedState {
   // Two equal sets on one day are real, so count copies instead of removing duplicates.
   const spare = a.lifts.map((l) => JSON.stringify(l));
   const extra = b.lifts.filter((l) => { const i = spare.indexOf(JSON.stringify(l)); if (i < 0) return true; spare.splice(i, 1); return false; });
+  // shortcut: the larger amount wins, so water lowered on one device returns if another device saved first. Track edited days if that matters.
   const water = { ...b.water };
   for (const [d, n] of Object.entries(a.water)) water[d] = Math.max(n, water[d] ?? 0);
   const byDate = (x: { date: string }, y: { date: string }) => x.date.localeCompare(y.date);

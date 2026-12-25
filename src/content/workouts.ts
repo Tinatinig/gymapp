@@ -1,5 +1,6 @@
 import type { Level, Program, Workout, WorkoutItem, WorkoutType } from "../lib/types.ts";
 import { estimateMinutes } from "../lib/duration.ts";
+import { withSpanish } from "./es.ts";
 import { exercises } from "./exercises.ts";
 
 const reps = (exercise: string, sets: number, n: number, rest = 30): WorkoutItem => ({ exercise, sets, reps: n, secs: 0, rest });
@@ -14,11 +15,11 @@ const w = (
     if (!e) throw new Error(`${_id}: unknown exercise ${i.exercise}`);
     return e;
   });
-  return {
+  return withSpanish({
     _id, type, level, muscles, items, premium: false,
     title: { en: en[0], ka: ka[0] }, summary: { en: en[1], ka: ka[1] },
     equipment: [...new Set(used.flatMap((e) => e.equipment))], minutes: estimateMinutes(items),
-  };
+  } as Workout);
 };
 
 export const workouts: Workout[] = [
@@ -115,7 +116,7 @@ const p = (
   en: [string, string], ka: [string, string], week: string[],
 ): Program => {
   for (const id of week) if (!workouts.some((x) => x._id === id)) throw new Error(`${_id}: unknown workout ${id}`);
-  return { _id, type, level, weeks, premium, week, title: { en: en[0], ka: ka[0] }, summary: { en: en[1], ka: ka[1] } };
+  return withSpanish({ _id, type, level, weeks, premium, week, title: { en: en[0], ka: ka[0] }, summary: { en: en[1], ka: ka[1] } } as Program);
 };
 
 export const programs: Program[] = [

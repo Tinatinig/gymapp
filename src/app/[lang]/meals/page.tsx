@@ -1,3 +1,6 @@
 import { MealPlans } from "@/components/meal-plans";
-import { listMealPlans } from "@/lib/content";
-export default async function Page() { return <MealPlans plans={await listMealPlans()} />; }
+import { listDishes, listMealPlans } from "@/lib/content";
+export default async function Page() {
+  const [plans, dishes] = await Promise.all([listMealPlans(), listDishes()]);
+  return <MealPlans plans={plans} dishes={dishes} />;
+}

@@ -2,7 +2,8 @@
 import { useActionState, useState, useTransition } from "react";
 import { deleteAction, loginAction, saveAction } from "@/app/admin/actions";
 import { SCHEMA, type Field } from "@/lib/schema";
-import type { CollectionName } from "@/lib/types";
+import { LANG_NAMES } from "@/lib/i18n";
+import type { CollectionName, Lang } from "@/lib/types";
 
 type Rec = Record<string, unknown>;
 type Options = Record<string, [string, string][]>;
@@ -21,8 +22,8 @@ export function LoginForm() {
 
 function blank(f: Field): unknown {
   switch (f.kind) {
-    case "text2": return { en: "", ka: "" };
-    case "lines2": return { en: [], ka: [] };
+    case "text2": return { en: "", ka: "", es: "" };
+    case "lines2": return { en: [], ka: [], es: [] };
     case "bool": return false;
     case "number": return f.key === "portion" ? 1 : f.min;
     case "select": return f.options[0];
@@ -35,8 +36,8 @@ function Input({ f, value, onChange, options }: { f: Field; value: unknown; onCh
   const hint = f.hint && <span className="mb-2 block text-sm text-muted">{f.hint}</span>;
   const pick = (v: string, set: (v: string) => void, from: string, label: string) => <select className="input" aria-label={label} value={v} onChange={(e) => set(e.target.value)}><option value="">Choose…</option>{options[from].map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>;
   if (f.kind === "text2" || f.kind === "lines2") {
-    const v = value as { en: string | string[]; ka: string | string[] };
-    return <fieldset><legend className="label">{f.label}</legend>{hint}<div className="grid gap-3 sm:grid-cols-2">{(["en", "ka"] as const).map((l) => <label key={l} lang={l}><span className="text-sm text-muted">{l === "en" ? "English" : "ქართული"}</span>
+    const v = value as Record<Lang, string | string[]>;
+    return <fieldset><legend className="label">{f.label}</legend>{hint}<div className="grid gap-3 sm:grid-cols-3">{(["en", "ka", "es"] as const).map((l) => <label key={l} lang={l}><span className="text-sm text-muted">{LANG_NAMES[l]}</span>
       <textarea className="input" rows={f.kind === "text2" ? 2 : 5} value={f.kind === "text2" ? v[l] : (v[l] as string[]).join("\n")} onChange={(e) => onChange({ ...v, [l]: f.kind === "text2" ? e.target.value : e.target.value.split("\n") })} /></label>)}</div></fieldset>;
   }
   if (f.kind === "lines") return <label className="block"><span className="label">{f.label}</span>{hint}<textarea className="input" rows={3} value={(value as string[]).join("\n")} onChange={(e) => onChange(e.target.value.split("\n"))} /></label>;

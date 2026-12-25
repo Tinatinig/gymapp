@@ -1,13 +1,46 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { unlockSound } from "@/lib/beep";
+import { today } from "@/lib/dates";
 import { labelKey } from "@/lib/i18n";
+import { suitable } from "@/lib/plan";
+import { usePlayerPrefs } from "@/lib/player-prefs";
+import { useStore } from "@/lib/store";
 import { EQUIPMENT, LEVELS, MUSCLES, TYPES, type Workout } from "@/lib/types";
 import { useApp } from "./context";
-import { Cover } from "./media";
-import { Choices, Icon, Notice, PageHead } from "./ui";
+import { Cover, WorkoutPhoto } from "./media";
+import { pickToday } from "./today";
+import { Icon, Notice } from "./ui";
+import { WorkoutCard } from "./workout-bits";
 
 const none = { type: "all", level: "all", length: "all", equipment: "all", focus: "all" };
+
+/** Today's own workout, so this page and the Today page never disagree. */
+function Featured({ workouts }: { workouts: Workout[] }) {
+  const { t, lang, unlocked } = useApp();
+  const s = useStore();
+  const [, setPrefs] = usePlayerPrefs();
+  const shape = "-mx-4 block overflow-hidden bg-plum sm:mx-0 sm:grid sm:min-h-96 sm:grid-cols-[1fr_1.5fr] sm:rounded-[2rem]";
+  if (!s) return <div role="status" aria-label={t("loading")} className={`${shape} min-h-[34rem]`} />;
+  const date = today(), pick = pickToday(s, workouts, date, unlocked, t, lang);
+  const pool = s.profile ? suitable(s.profile, workouts) : workouts.filter((w) => w.type !== "prenatal" && w.type !== "postnatal");
+  const w = pick?.w ?? pool[Math.floor(Date.parse(date) / 86_400_000) % pool.length];
+  if (!w) return null;
+  const page = `/${lang}/workouts/${w._id}`;
+  return (
+    <section className={`${shape} group text-white`} aria-labelledby="featured">
+      <Link href={page} tabIndex={-1} aria-hidden="true" className="block overflow-hidden sm:order-last"><WorkoutPhoto w={w} className="aspect-4/3 max-h-[38dvh] transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none sm:aspect-auto sm:h-full sm:max-h-none" /></Link>
+      <div className="@container grid content-center gap-2 p-5 pb-7 sm:p-8">
+        <h2 id="featured" className="display plum-title wrap-anywhere"><Link href={page}>{w.title[lang]}</Link></h2>
+        <p className="text-white/85">{w.summary[lang]}</p>
+        <p className="font-semibold">{w.minutes} {t("min")}, {t(w.level).toLowerCase()}. {pick?.label ?? t("suggested")}</p>
+        {w.premium && !unlocked ? <Link href={page} className="btn mt-2 min-h-13! justify-self-start bg-white! px-8! text-ink!"><Icon name="lock" size={18} />{t("learnMore")}</Link>
+          : <Link href={`${page}/play`} onClick={() => { unlockSound(); setPrefs({ list: false, own: false }); }} className="btn mt-2 min-h-13! justify-self-start bg-white! px-8! text-ink!"><Icon name="play" size={18} />{t("startTimer")}</Link>}
+      </div>
+    </section>
+  );
+}
 
 export function WorkoutLibrary({ workouts }: { workouts: Workout[] }) {
   const { t, lang } = useApp();
@@ -23,32 +56,34 @@ export function WorkoutLibrary({ workouts }: { workouts: Workout[] }) {
   const active = [f.level, f.length, f.equipment, f.focus].filter((v) => v !== "all").length;
   const named = (v: string): [string, string] => [v, t(labelKey(v))];
   return (
-    <>
-      <PageHead title={t("workouts")} />
-      <div className="mb-6 grid border-t border-line md:grid-cols-3 md:gap-x-8">
-        {([["personal", "madeForYou", "pRow"], ["programs", "programs", "programsText"], ["plan", "weeklyPlan", "weeklyPlanText"]] as const).map(([href, a, b]) => (
-          <Link key={href} href={`/${lang}/${href}`} className="flex items-center justify-between gap-3 border-b border-line py-3 hover:text-rose-deep"><span><span className="block font-semibold">{t(a)}</span><span className="text-sm text-muted">{t(b)}</span></span><Icon name="forward" /></Link>
-        ))}
+    <div className="studio">
+      <h1 className="display mb-4 text-[2.5rem] sm:text-5xl">{t("workouts")}</h1>
+      <Featured workouts={workouts} />
+      <div className="shelf mt-5 gap-2">
+        {([["personal", "madeForYou"], ["programs", "programs"], ["plan", "weeklyPlan"]] as const).map(([href, label]) => <Link key={href} href={`/${lang}/${href}`} className="btn-quiet shrink-0">{t(label)}<Icon name="forward" size={18} /></Link>)}
       </div>
-      <Choices scroll hideLabel label={t("workouts")} value={f.type} onChange={(type) => setF({ ...f, type })} options={[{ value: "all", label: t("all") }, ...TYPES.map((value) => ({ value: value as string, label: t(value) }))]} />
-      <details className="mt-3 mb-6">
+      <div role="group" aria-label={t("workouts")} className="shelf mt-8 gap-3 lg:justify-between">
+        {["all", ...TYPES].map((type) => (
+          <button key={type} aria-pressed={f.type === type} onClick={() => setF({ ...f, type })} className="group grid w-[5.75rem] shrink-0 content-start gap-2 rounded-2xl text-center text-sm leading-tight aria-pressed:font-semibold aria-pressed:text-rose">
+            <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-2xl bg-plum text-white outline-offset-3 group-aria-pressed:outline-3 group-aria-pressed:outline-rose">{type === "all" ? <Icon name="workouts" size={32} /> : <Cover name={type as Workout["type"]} className="h-full" />}</span>
+            <span className="pt-0.5 wrap-break-word">{t(type === "all" ? "all" : labelKey(type))}</span>
+          </button>))}
+      </div>
+      <details className="mt-3">
         <summary className="inline-flex min-h-11 items-center gap-2 font-semibold">{t("filters")}{active > 0 && <span className="grid size-6 place-items-center rounded-full bg-rose text-xs text-white">{active}</span>}<span className="turn"><Icon name="down" size={18} /></span></summary>
-      <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {select("level", LEVELS.map(named))}{select("length", [["short", t("upTo15")], ["long", t("over15")]])}
-        {select("equipment", [["none", t("noEquipment")], ...EQUIPMENT.filter((e) => e !== "mat" && e !== "chair").map(named)])}{select("focus", MUSCLES.map(named))}
-      </div>
+        <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+          {select("level", LEVELS.map(named))}{select("length", [["short", t("upTo15")], ["long", t("over15")]])}
+          {select("equipment", [["none", t("noEquipment")], ...EQUIPMENT.filter((e) => e !== "mat" && e !== "chair").map(named)])}{select("focus", MUSCLES.map(named))}
+        </div>
       </details>
-      {(f.type === "prenatal" || f.type === "postnatal") && <div className="mb-5"><Notice>{t("maternityWarn")}</Notice></div>}
-      {shown.length ? <div className="gap-5 md:columns-2">{TYPES.map((type) => [type, shown.filter((w) => w.type === type)] as const).filter(([, group]) => group.length).map(([type, group]) => (
-        <section key={type} aria-labelledby={`type-${type}`} className="mb-5 break-inside-avoid overflow-hidden rounded-3xl bg-card">
-          <Cover name={type} className="h-36 sm:h-44" /><h2 id={`type-${type}`} className="display px-5 pt-4 text-2xl">{t(type)}</h2>
-          <ul className="divide-y divide-line px-5">{group.map((w) => (
-            <li key={w._id}><Link href={`/${lang}/workouts/${w._id}`} className="group flex items-center gap-4 py-3.5 sm:py-4">
-              <span className="min-w-0 flex-1"><span className="block font-semibold group-hover:text-rose-deep">{w.title[lang]}</span><span className="block text-sm text-muted max-sm:hidden">{w.summary[lang]}</span><span className="mt-0.5 block text-sm max-sm:text-muted">{w.minutes} {t("min")}, {t(w.level).toLowerCase()}</span></span>
-              <span className="text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"><Icon name="forward" size={20} /></span>
-            </Link></li>))}</ul>
-        </section>))}</div>
-        : <div className="card grid justify-items-start gap-3"><p>{t("noResults")}</p><button className="btn-quiet" onClick={() => setF(none)}>{t("clearFilters")}</button></div>}
-    </>
+      {(f.type === "prenatal" || f.type === "postnatal") && <div className="mt-5"><Notice>{t("maternityWarn")}</Notice></div>}
+      {!shown.length ? <div className="mt-8 grid justify-items-start gap-3"><p>{t("noResults")}</p><button className="btn-quiet" onClick={() => setF(none)}>{t("clearFilters")}</button></div>
+        : f.type !== "all" ? <div className="mt-6 grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">{shown.map((w) => <WorkoutCard key={w._id} {...{ w, lang, t }} />)}</div>
+        : TYPES.map((type) => [type, shown.filter((w) => w.type === type)] as const).filter(([, group]) => group.length).map(([type, group]) => (
+          <section key={type} aria-labelledby={`type-${type}`} className="mt-10">
+            <h2 id={`type-${type}`} className="display mb-3 text-2xl sm:text-3xl">{t(type)}</h2>
+            <ul className="shelf gap-3 md:grid! md:grid-cols-3">{group.map((w) => <li key={w._id} className="w-[72vw] max-w-72 shrink-0 md:w-auto md:max-w-none"><WorkoutCard {...{ w, lang, t }} /></li>)}</ul>
+          </section>))}
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import type { Subscriber } from "./reminders";
 import type { SavedState } from "./state";
 
 export type PushDoc = Subscriber & {
-  _id: string; lang: "en" | "ka"; updatedAt: Date;
+  _id: string; lang: Lang; updatedAt: Date;
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
 };
 
@@ -32,8 +32,10 @@ export const userStateCol = async () => (await db()).collection<UserStateDoc>("u
 export type StoredPlan = { kind: "workout"; workout: Workout } | ({ kind: "meals" } & Meals);
 /** One plan made by Claude. The request and the plan are present only while the status is "done". */
 export type PersonalDoc = {
-  _id: string; userId: string; kind: PersonalKind; lang: Lang; status: "pending" | "done" | "failed" | "deleted";
+  _id: string; userId: string; /** "swap" only records that a new dish was asked for, for the daily limit. */ kind: PersonalKind | "swap"; lang: Lang; status: "pending" | "done" | "failed" | "deleted";
   createdAt: Date; request?: string; plan?: StoredPlan;
+  /** The library plan this is a copy of. Copies do not count as new plans. */
+  base?: string;
 };
 // shortcut: no index on userId, add one when there are many thousands of plans
 export const personalCol = async () => (await db()).collection<PersonalDoc>("personal");

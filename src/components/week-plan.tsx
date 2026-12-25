@@ -18,7 +18,7 @@ export function WeekPlan({ workouts }: { workouts: Workout[] }) {
       {!s.profile ? <Link className="btn" href={`/${lang}/onboarding`}>{t("start")}</Link> : !unlocked ? <div className="grid gap-4">
         <LockPanel t={t} lang={lang} />
         <ul className="grid gap-2" aria-hidden="true">{(GYM_DAYS[s.profile.days] ?? []).map((d) => <li key={d} className="card flex items-center gap-4 text-muted"><span className="w-10 font-semibold">{dayName(d, lang)}</span><span className="h-3 flex-1 rounded-full bg-line" /><Icon name="lock" size={18} /></li>)}</ul>
-      </div> : plan.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{plan.map(({ day, workout }) => <WorkoutCard key={day} w={workout} lang={lang} t={t} note={`${dayName(day, lang)}, ${workout.minutes} ${t("min")}`} />)}</div> : <p>{t("noPlan")}</p>}
+      </div> : plan.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{plan.map(({ day, workout }) => <WorkoutCard key={day} w={workout} lang={lang} t={t} note={dayName(day, lang)} />)}</div> : <p>{t("noPlan")}</p>}
     </>
   );
 }

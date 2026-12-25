@@ -1,38 +1,45 @@
 "use client";
 import { useState } from "react";
-import { FOOD } from "@/lib/media";
+import { calories } from "@/lib/plan";
 import { useStore } from "@/lib/store";
-import type { MealDay, Recipe } from "@/lib/types";
+import { photoOf } from "@/lib/media";
+import { MEALS, type MealDay, type MealPlan, type Recipe } from "@/lib/types";
 import { useApp } from "./context";
+import { Conflict, DishSheet, tens, type OpenDish } from "./dish";
+import { DishSwap, type SwapFrom } from "./dish-swap";
 import { Food } from "./media";
-import { Choices, Icon } from "./ui";
-import { list } from "./workout-bits";
-export function MealWeek({ days, portion, recipes }: { days: MealDay[]; portion: number; recipes: Record<string, Recipe> }) {
+import { Notice } from "./ui";
+
+export function MealWeek({ days, portion, recipes, swap, startDay = 0, goal }: { swap: SwapFrom; goal?: MealPlan["goal"]; startDay?: number; days: MealDay[]; portion: number; recipes: Record<string, Recipe> }) {
   const { t, lang } = useApp();
-  const allergies = useStore()?.profile?.allergies ?? [];
-  const [day, setDay] = useState(0);
-  const slots = (["breakfast", "lunch", "dinner", "snack"] as const).map((slot) => ({ slot, r: recipes[days[day]?.[slot]] })).filter((x) => x.r);
-  const n = (v: number) => Math.round(v * portion);
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState(startDay);
+  const [open, setOpen] = useState<OpenDish | null>(null);
+  const slots = MEALS.map((meal) => ({ meal, r: recipes[days[day]?.[meal]] })).filter((x) => x.r);
+  // The list hides weight-loss plans from minors and around pregnancy, but a link can still lead here.
+  if (goal === "lose" && (!s || (s.profile && calories(s.profile) === null))) return s && <Notice>{t("noEstimate")}</Notice>;
   return (
     <>
-      <Choices scroll hideLabel label={t("days")} value={day} onChange={setDay} options={days.map((_, i) => ({ value: i, label: t("day", { n: i + 1 }) }))} />
-      <p className="my-4 font-medium">{t("perDay", { n: slots.reduce((s, x) => s + n(x.r.kcal), 0) })}</p>
-      <div className="grid gap-3">
-        {slots.map(({ slot, r }) => {
-          const avoid = r.allergens.filter((a) => allergies.includes(a));
-          return (
-            <details key={`${day}${slot}`} className="card">
-              <summary className="flex items-center gap-4"><Food id={r._id} className="size-20 shrink-0 rounded-2xl sm:h-24 sm:w-36" /><span className="min-w-0 flex-1"><span className="display block text-xl">{r.title[lang]}</span><span className="block text-sm text-muted">{t(slot)}, {n(r.kcal)} {t("kcal")}, {r.minutes} {t("min")}</span>
-                {avoid.length > 0 && <span className="block text-sm font-semibold text-rose-deep">{t("conflict", { list: list(avoid, t) })}</span>}</span><span className="turn text-muted"><Icon name="down" size={20} /></span></summary>
-              <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
-                <div><h3 className="font-semibold">{t("ingredients")}</h3><ul className="mt-1 list-disc pl-5">{r.ingredients[lang].map((i) => <li key={i}>{i}</li>)}</ul>{portion !== 1 && <p className="mt-2 text-sm text-muted">{t("portion", { n: portion })}</p>}</div>
-                <div><h3 className="font-semibold">{t("method")}</h3><ol className="mt-1 list-decimal pl-5">{r.steps[lang].map((i) => <li key={i}>{i}</li>)}</ol></div>
-                <p className="text-sm text-muted sm:col-span-2">{t("protein")} {n(r.protein)} {t("g")}, {t("carbs").toLowerCase()} {n(r.carbs)} {t("g")}, {t("fat").toLowerCase()} {n(r.fat)} {t("g")}.{r.allergens.length > 0 && ` ${t("contains", { list: list(r.allergens, t) })}.`}</p>
-              </div>
-            </details>);
-        })}
+      <div role="group" aria-label={t("days")} className="grid grid-cols-7 justify-items-center gap-x-1 gap-y-2 sm:flex sm:flex-wrap sm:gap-3">
+        {days.map((_, i) => <button key={i} type="button" aria-pressed={day === i} disabled={busy} aria-label={t("day", { n: i + 1 })} onClick={() => setDay(i)} className="grid h-11 w-full max-w-11 place-items-center rounded-full bg-[#f3efee] font-semibold transition-colors hover:bg-blush aria-pressed:bg-rose aria-pressed:text-white sm:size-12 sm:max-w-none disabled:opacity-60">{i + 1}</button>)}
       </div>
-      {slots.some(({ r }) => FOOD.has(r._id)) && <p className="mt-4 text-sm text-muted">{t("photoNote")}</p>}
+      <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="display text-3xl">{t("day", { n: day + 1 })}</h2>
+        <p className="text-muted">{t("perDay", { n: tens(slots.reduce((s, x) => s + x.r.kcal, 0) * portion) })}</p>
+      </div>
+      <ul className="mt-1 divide-y divide-line">
+        {slots.map(({ meal, r }) => (
+          <li key={`${day}${meal}`} className="py-4">
+            <button type="button" aria-haspopup="dialog" onClick={() => setOpen({ r, meal, portion })} className="group grid w-full grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-4 text-left wrap-anywhere sm:grid-cols-[13rem_1fr]">
+              <Food id={photoOf(r, meal)} className="aspect-4/3 w-full rounded-2xl" />
+              <span><span className="block text-lg leading-snug font-semibold group-hover:text-rose-deep">{r.title[lang]}</span><span className="block text-sm text-muted">{t(meal)}, {r.minutes} {t("min")}, {tens(r.kcal * portion)} {t("kcal")}</span><Conflict of={r} /></span>
+            </button>
+            <div className="ml-[9.5rem] *:mt-1! has-[form]:ml-0 has-[form]:*:mt-4! sm:ml-[14rem] sm:has-[form]:ml-0"><DishSwap from={swap} day={day} meal={meal} dish={r.title[lang]} onBusy={setBusy} /></div>
+          </li>))}
+      </ul>
+      <p className="mt-4 text-sm text-muted">{t("photoNote")}</p>
+      {open && <DishSheet dish={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

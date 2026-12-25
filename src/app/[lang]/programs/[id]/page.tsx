@@ -18,7 +18,7 @@ export default async function Page({ params }: PageProps<"/[lang]/programs/[id]"
       {isLocked(p) ? <LockPanel t={t} lang={lang} /> : <>
         <ProgramActions program={{ id: p._id, title: p.title, week: p.week, weeks: p.weeks, done: 0 }} />
         <h2 className="display mt-8 mb-4 text-2xl">{t("eachWeek")}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{p.week.map((w, i) => workouts[w] && <WorkoutCard key={i} w={workouts[w]} lang={lang} t={t} note={`${i + 1}. ${workouts[w].minutes} ${t("min")}`} />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{p.week.map((w, i) => workouts[w] && <WorkoutCard key={i} w={workouts[w]} lang={lang} t={t} note={`${i + 1} / ${p.week.length}`} />)}</div>
       </>}
     </>
   );

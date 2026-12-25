@@ -2,6 +2,12 @@ import type { Phase } from "./cycle.ts";
 import type { Profile } from "./plan.ts";
 import type { Exercise, Lang, MealDay, Recipe, Workout } from "./types.ts";
 
+/** PATCH /api/personal: a new dish in place of one she does not like. Changing a library plan saves her own copy of it. Answers { id } of her plan. */
+export type SwapRequest = { source: "personal" | "library"; id: string; day: number; meal: keyof MealDay; wish: string; lang: Lang; profile: Profile };
+/** New dishes one account can ask for in 24 hours, counted apart from whole plans. */
+export const SWAP_LIMIT = 15;
+export const WISH_MAX = 200;
+
 export type PersonalKind = "workout" | "meals";
 export const REQUEST_MAX = 500;
 /** New plans one account can make in 24 hours. Every plan costs money, also a failed one. */
@@ -17,4 +23,4 @@ export type PersonalCard = { id: string; kind: PersonalKind; title: string; summ
 /** getPersonal(id) in personal-server.ts returns one of these for the signed-in owner, otherwise null. */
 export type PersonalPlan =
   | { kind: "workout"; request: string; workout: Workout; exercises: Record<string, Exercise> }
-  | { kind: "meals"; request: string; title: string; summary: string; days: MealDay[]; recipes: Record<string, Recipe> };
+  | { kind: "meals"; request: string; title: string; summary: string; days: MealDay[]; recipes: Record<string, Recipe>; portion?: number };

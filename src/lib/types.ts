@@ -1,6 +1,6 @@
-export type Lang = "en" | "ka";
-export type L = { en: string; ka: string };
-export type LL = { en: string[]; ka: string[] };
+export type Lang = "en" | "ka" | "es";
+export type L = { en: string; ka: string; es: string };
+export type LL = { en: string[]; ka: string[]; es: string[] };
 export type Level = "beginner" | "intermediate" | "advanced";
 export type WorkoutType =
   | "pilates" | "yoga" | "weights" | "cardio" | "stretching" | "home" | "prenatal" | "postnatal";
@@ -25,6 +25,8 @@ export type Program = {
 export type Recipe = {
   _id: string; title: L; kcal: number; protein: number; carbs: number; fat: number; minutes: number;
   diet: "any" | "vegetarian" | "vegan"; allergens: string[]; ingredients: LL; steps: LL;
+  /** Id of the closest food photo, for dishes made by Claude. */
+  photo?: string;
 };
 export type MealDay = { breakfast: string; lunch: string; dinner: string; snack: string };
 export type MealPlan = {
@@ -43,3 +45,5 @@ export const EQUIPMENT = ["mat", "dumbbells", "bench", "chair"];
 export const ALLERGENS = ["dairy", "eggs", "gluten", "nuts", "fish", "soy", "sesame"];
 export const DIETS: Recipe["diet"][] = ["any", "vegetarian", "vegan"];
 export const GOALS: MealPlan["goal"][] = ["lose", "maintain", "gain"];
+export type Meal = keyof MealDay;
+export const MEALS: Meal[] = ["breakfast", "lunch", "dinner", "snack"];

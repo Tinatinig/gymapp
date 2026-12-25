@@ -52,12 +52,12 @@ export function dueReminders(s: Subscriber, now: Date): { kind: Kind; mark: stri
 }
 
 export function message(kind: Kind, lang: Lang, daysLeft?: number) {
-  const ka = lang === "ka";
-  if (kind === "water") return { body: ka ? "დროა, ჭიქა წყალი დალიოთ." : "Time for a glass of water.", path: `/${lang}` };
-  if (kind === "gym") return { body: ka ? "დღეს ვარჯიშის დღეა. მზად ხართ?" : "Today is a workout day. Ready to move?", path: `/${lang}/workouts` };
+  const say = (en: string, ka: string, es: string) => ({ en, ka, es })[lang];
+  if (kind === "water") return { body: say("Time for a glass of water.", "დროა, ჭიქა წყალი დალიოთ.", "Es hora de beber un vaso de agua."), path: `/${lang}` };
+  if (kind === "gym") return { body: say("Today is a workout day. Ready to move?", "დღეს ვარჯიშის დღეა. მზად ხართ?", "Hoy toca entrenar. ¿Lista para moverte?"), path: `/${lang}/workouts` };
   return {
     path: `/${lang}/cycle`,
-    body: daysLeft ? (ka ? `მენსტრუაცია შესაძლოა ${daysLeft} დღეში დაიწყოს.` : `Your period may start in ${daysLeft} days.`)
-      : ka ? "მენსტრუაცია შესაძლოა დღეს დაიწყოს." : "Your period may start today.",
+    body: daysLeft ? say(`Your period may start in ${daysLeft} days.`, `მენსტრუაცია შესაძლოა ${daysLeft} დღეში დაიწყოს.`, `Tu regla puede empezar en ${daysLeft} días.`)
+      : say("Your period may start today.", "მენსტრუაცია შესაძლოა დღეს დაიწყოს.", "Tu regla puede empezar hoy."),
   };
 }

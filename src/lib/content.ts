@@ -1,13 +1,15 @@
 import "server-only";
 import { connection } from "next/server";
 import type { Filter } from "mongodb";
+import { withSpanish } from "@/content/es";
 import { col } from "./db";
-import { FOOD } from "./media";
-import type { CollectionName, Collections, Exercise, MealPlan, Program, Recipe, Workout } from "./types";
+import { FOOD, photoOf } from "./media";
+
+import { MEALS, type CollectionName, type Collections, type Exercise, type Meal, type MealPlan, type Program, type Recipe, type Workout } from "./types";
 
 async function all<K extends CollectionName>(name: K, filter: Filter<Collections[K]> = {}) {
   await connection();
-  return (await (await col(name)).find(filter).sort({ _id: 1 }).toArray()) as unknown as Collections[K][];
+  return ((await (await col(name)).find(filter).sort({ _id: 1 }).toArray()) as unknown as Collections[K][]).map(withSpanish);
 }
 async function byIds<K extends CollectionName>(name: K, ids: string[]) {
   const docs = await all(name, { _id: { $in: [...new Set(ids)] } } as unknown as Filter<Collections[K]>);
@@ -47,11 +49,22 @@ export async function listMealPlans(): Promise<PlanCard[]> {
   const shown = new Set<string>();
   return plans.map((plan) => {
     const { days, ...card } = plan;
-    const photo = recipeIds(plan).find((id) => FOOD.has(id) && !shown.has(id));
-    if (photo) shown.add(photo);
+    const photo = days.flatMap((d) => [d.breakfast, d.lunch, d.dinner]).find((id) => FOOD.has(id) && !shown.has(id)) ?? photoOf({ _id: plan.days[0]?.dinner ?? "" }, "dinner");
+    shown.add(photo);
     const used = recipeIds(plan).map((id) => map[id]).filter(Boolean);
     const total = used.reduce((s, r) => s + r.kcal, 0) * plan.portion;
     return { ...card, photo, kcal: Math.round(total / Math.max(1, days.length) / 50) * 50, allergens: [...new Set(used.flatMap((r) => r.allergens))] };
+  });
+}
+/** Every dish with the meals it is used for. Recipes found only in locked plans come without ingredients and steps. */
+export type Dish = { r: Recipe; meals: Meal[]; locked: boolean };
+export async function listDishes(): Promise<Dish[]> {
+  const [plans, recipes] = await Promise.all([all("mealPlans"), all("recipes")]);
+  return recipes.flatMap((r) => {
+    const using = plans.filter((p) => recipeIds(p).includes(r._id));
+    if (!using.length) return [];
+    const locked = using.every(isLocked), none = { en: [], ka: [], es: [] };
+    return [{ r: locked ? { ...r, ingredients: none, steps: none } : r, meals: MEALS.filter((m) => using.some((p) => p.days.some((d) => d[m] === r._id))), locked }];
   });
 }
 export async function getMealPlan(id: string) {

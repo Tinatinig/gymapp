@@ -1,12 +1,13 @@
 import type { Exercise, Level } from "../lib/types.ts";
+import { withSpanish } from "./es.ts";
 
 const x = (
   _id: string, photo: boolean, en: string, ka: string, level: Level,
   muscles: string[], equipment: string[], stepsEn: string[], stepsKa: string[],
-): Exercise => ({
+): Exercise => withSpanish({
   _id, name: { en, ka }, level, muscles, equipment, steps: { en: stepsEn, ka: stepsKa },
   images: photo ? [`/exercises/${_id}-0.jpg`, `/exercises/${_id}-1.jpg`] : [],
-});
+} as Exercise);
 
 export const exercises: Exercise[] = [
   // Yoga and stretching

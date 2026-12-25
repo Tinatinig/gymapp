@@ -1,13 +1,14 @@
 import type { MealDay, MealPlan, Recipe } from "../lib/types.ts";
+import { withSpanish } from "./es.ts";
 
 /** Nutrition values are estimates for one portion. */
 const r = (
   _id: string, en: string, ka: string, [kcal, protein, carbs, fat]: [number, number, number, number], minutes: number,
   diet: Recipe["diet"], allergens: string[], ingEn: string[], ingKa: string[], stepsEn: string[], stepsKa: string[],
-): Recipe => ({
+): Recipe => withSpanish({
   _id, title: { en, ka }, kcal, protein, carbs, fat, minutes, diet, allergens,
   ingredients: { en: ingEn, ka: ingKa }, steps: { en: stepsEn, ka: stepsKa },
-});
+} as Recipe);
 
 export const recipes: Recipe[] = [
   // Breakfast
@@ -68,7 +69,7 @@ const anyWeek = week(["oats-berries", "egg-toast", "matsoni-bowl"], ["chicken-bu
 const vegetarianWeek = week(["matsoni-bowl", "oats-berries", "egg-toast"], ["lobio-bowl", "lentil-soup"], ["paneer-peppers", "tofu-rice", "ajapsandali-chickpeas"], ["cottage-cheese-fruit", "apple-almonds", "hummus-carrots"]);
 const veganWeek = week(["chia-oats"], ["lentil-soup", "lobio-bowl"], ["tofu-rice", "ajapsandali-chickpeas"], ["hummus-carrots", "apple-almonds"]);
 
-export const mealPlans: MealPlan[] = [
+export const mealPlans: MealPlan[] = ([
   { _id: "balanced-week", goal: "maintain", diet: "any", portion: 1.25, premium: false, days: anyWeek,
     title: { en: "Balanced week", ka: "დაბალანსებული კვირა" }, summary: { en: "Seven varied days with familiar ingredients.", ka: "შვიდი მრავალფეროვანი დღე ნაცნობი ინგრედიენტებით." } },
   { _id: "gentle-loss", goal: "lose", diet: "any", portion: 1, premium: true, days: anyWeek,
@@ -79,4 +80,4 @@ export const mealPlans: MealPlan[] = [
     title: { en: "Vegan week", ka: "ვეგანური კვირა" }, summary: { en: "Fully plant-based and easy to shop for.", ka: "სრულად მცენარეული და მარტივად მოსამზადებელი." } },
   { _id: "build-strength", goal: "gain", diet: "any", portion: 1.5, premium: true, days: anyWeek,
     title: { en: "Fuel to build", ka: "ენერგია ძალისთვის" }, summary: { en: "Larger portions to support muscle gain.", ka: "უფრო დიდი პორციები კუნთის ზრდისთვის." } },
-];
+] as MealPlan[]).map(withSpanish);

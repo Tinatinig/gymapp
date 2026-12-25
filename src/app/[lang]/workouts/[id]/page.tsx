@@ -15,5 +15,5 @@ export default async function Page({ params }: Props) {
   const lang = l as Lang;
   const data = await getWorkout(id);
   if (!data) notFound();
-  return <WorkoutView {...data} lang={lang} back={`/${lang}/workouts`} backLabel={translator(lang)("workouts")} play={`/${lang}/workouts/${id}/play`} locked={isLocked(data.workout)} />;
+  return <WorkoutView {...data} back={`/${lang}/workouts`} backLabel={translator(lang)("workouts")} play={`/${lang}/workouts/${id}/play`} locked={isLocked(data.workout)} />;
 }

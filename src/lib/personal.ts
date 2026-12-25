@@ -1,18 +1,17 @@
 import { estimateMinutes } from "./duration.ts";
-import { CLIPS } from "./media.ts";
+import { CLIPS, FOOD } from "./media.ts";
 import { calories, type Profile } from "./plan.ts";
-import { ALLERGENS, DIETS, EQUIPMENT, LEVELS, TYPES, type Exercise, type MealDay, type Recipe, type Workout, type WorkoutItem, type WorkoutType } from "./types.ts";
+import { ALLERGENS, DIETS, EQUIPMENT, LEVELS, MEALS, TYPES, type Exercise, type Meal, type MealDay, type Recipe, type Workout, type WorkoutItem, type WorkoutType } from "./types.ts";
 
-export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export const DAYS = 3;
 export const MIN_KCAL = 1200;
 export type RawWorkout = { title: string; summary: string; type: string; items: WorkoutItem[] };
 export type RawRecipe = {
   title: string; kcal: number; protein: number; carbs: number; fat: number; minutes: number;
-  diet: string; allergens: string[]; ingredients: string[]; steps: string[];
+  diet: string; allergens: string[]; ingredients: string[]; steps: string[]; photo?: string;
 };
-export type RawMeals = { title: string; summary: string; days: Record<(typeof MEALS)[number], RawRecipe>[] };
-export type Meals = { title: string; summary: string; days: MealDay[]; recipes: Record<string, Recipe> };
+export type RawMeals = { title: string; summary: string; days: Record<Meal, RawRecipe>[] };
+export type Meals = { title: string; summary: string; days: MealDay[]; recipes: Record<string, Recipe>; /** Set when the plan is a copy of a library plan. */ portion?: number };
 
 /** The only workout type for women who are pregnant or gave birth recently. */
 export const stageType = (p: Profile): WorkoutType | null =>
@@ -31,7 +30,7 @@ export function exercisePool(p: Profile, exercises: Exercise[], workouts: Workou
 }
 
 const clamp = (n: number, lo: number, hi: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : lo);
-const both = (s: string) => ({ en: s, ka: s });
+const both = (s: string) => ({ en: s, ka: s, es: s });
 
 /** Makes a valid workout from the model's answer, or null when too little of it is usable. */
 export function buildWorkout(raw: RawWorkout, p: Profile, pool: Exercise[], id: string): Workout | null {
@@ -58,48 +57,54 @@ export function buildWorkout(raw: RawWorkout, p: Profile, pool: Exercise[], id: 
   };
 }
 
-// Words match from their first letter, because Georgian adds endings. \b does not know Georgian letters.
+// Words match from their first letter, because Georgian and Spanish add endings. \b does not know Georgian letters.
 const words = (s: string) => new RegExp(`(?<!\\p{L})(?:${s})`, "iu");
 const phrases = (s: string) => new RegExp(`(?<!\\p{L})(?:${s})\\p{L}*`, "giu");
-const NEGATED = /(?<!\p{L})(?:(?:without|no|free of)\s+\p{L}+|\p{L}+[\s-]free(?!\p{L}|[\s-]range)|\p{L}+\s+გარეშე)/giu;
-const GLUTEN_FREE = /gluten[\s-]free|უგლუტენ|გლუტენის გარეშე/iu;
-const VEGAN = "(?:vegan|vegetarian|veggie|plant[\\s-]based|plant)[\\s-]+\\p{L}+|(?:ვეგანურ|მცენარეულ)\\p{L}*\\s+\\p{L}+";
+const NEGATED = /(?<!\p{L})(?:(?:without|no|free of)\s+\p{L}+|\p{L}+[\s-]free(?!\p{L}|[\s-]range)|\p{L}+\s+გარეშე|sin\s+\p{L}+)/giu;
+const GLUTEN_FREE = /gluten[\s-]free|sin gluten|უგლუტენ|გლუტენის გარეშე/iu;
+const VEGAN = "\\p{L}+\\s+(?:vegan[oa]s?|vegetarian[oa]s?|vegetal)(?!\\p{L})|(?:vegan|vegetarian|veggie|plant[\\s-]based|plant)[\\s-]+\\p{L}+|(?:ვეგანურ|მცენარეულ)\\p{L}*\\s+\\p{L}+";
 
 /** `safe` phrases contain a listed word but mean something else, so they are removed first. */
 const FOOD_WORDS: Record<string, { hit: RegExp; safe?: RegExp }> = {
   dairy: {
     hit: words("milk|buttermilk|cheese|butter|yogh?urt|cream(?!y)|matsoni|kefir|whey|ghee|casein|curd|feta|mozzarella|parmesan|ricotta|mascarpone|halloumi|cheddar|gouda|paneer|sulguni|skyr|labneh|quark|custard|khachapuri|" +
+      "leche|ques[oa]|mantequilla|yogur|nata(?!\\p{L})|crema(?!\\p{L})|requesón|cuajada|suero de leche|kéfir|" +
       "რძ|ყველ(?!ა)|კარაქ|მაწონ|მაწვნ|ხაჭო|არაჟან|იოგურტ|ნაღებ|კეფირ|სულგუნ|ნადუღ|ფეტა|მოცარელ|პარმეზან|რიკოტ|შრატ|ერბო|ხაჭაპურ|პანირ(?!ებ)"),
     safe: phrases("(?:coconut|soya?|almond|oat|rice|cashew|hazelnut|walnut|hemp|pea|nut)[\\s-]+(?:milk|cream|yogh?urt|cheese|kefir)|(?:\\p{L}*nut|almond|cashew|pistachio|cocoa|shea|seed|sunflower|sesame|apple)[\\s-]+butter|butternut|butter[\\s-]?(?:bean|head)|cream of tartar|bean curd|" +
+      "(?:leche|crema|nata|yogur|queso|mantequilla|kéfir)\\p{L}*\\s+de\\s+(?:coco|soja|soya|almendra|avena|arroz|anacardo|avellana|nuez|nueces|cacahuete|cacahuate|maní|cacao|sésamo|tofu|guisante)|" +
       `(?:ქოქოს|სოი|ნუშ|შვრი|ბრინჯ|თხილ|მიწისთხილ|არაქის|კეშიუ|კაკაო|ნიგვზ|სეზამ)\\p{L}*\\s+(?:რძ|კარაქ|ნაღებ|იოგურტ|ყველ|მაწონ)|${VEGAN}`),
   },
   eggs: {
-    hit: words("eggs?(?!\\p{L})|mayo|meringue|omelet|aioli|კვერცხ|მაიონეზ|ომლეტ|ბეზე"),
+    hit: words("eggs?(?!\\p{L})|huev|merengue|alioli|tortilla (?:francesa|española|de patata)|mayo|meringue|omelet|aioli|კვერცხ|მაიონეზ|ომლეტ|ბეზე"),
     safe: phrases(`(?:flax|chia)(?:seed)?[\\s-]+egg|${VEGAN}`),
   },
   gluten: {
     hit: words("wheat|flour|bread|pasta|spaghetti|macaroni|lasagn|noodle|bulgur|couscous|barley|rye(?!\\p{L})|oat|semolina|spelt|seitan|cracker|lavash|tortilla|pita(?!\\p{L})|baguette|buns?(?!\\p{L})|toast(?!ed)|panko|malt|beer|granola|muesli|filo|phyllo|pastry|croissant|biscuit|cakes?(?!\\p{L})|dough|soya? sauce|" +
+      "trigo|harina|pan(?![\\p{L}-])|panes(?!\\p{L})|panecillo|macarr|espagueti|fideo|lasaña|avena|cebada|centeno|sémola|cuscús|espelta|seitán|galleta|tostada|cerveza|bizcocho|pastel|hojaldre|empanad|masa (?:de (?:pizza|pan|hojaldre)|quebrada|filo|brisa)|salsa de soja|salsa de soya|" +
       "ხორბ|ფქვილ|პურ|შოთ|მაკარონ|სპაგეტ|პასტა|ბულგურ|კუსკუს|ქერ(?:ი|ის|ით)(?!\\p{L})|ჭვავ|შვრი|მანან|ლავაშ|ტორტილ|პიტა|სეიტან|ორცხობილ|ნამცხვ|ბისკვიტ|კრეკერ|ტოსტ|ვერმიშელ|ლაფშ|ნუდლ|ხინკალ|ცომ|საპანირ|გრანოლ|მიუსლ|სოი\\p{L}*\\s+სოუს"),
-    safe: phrases("(?:buckwheat|rice|corn|almond|coconut|chickpea|potato|tapioca|lentil)[\\s-]+(?:flour|bread|noodle|pasta|spaghetti|tortilla|cracker|cake)|" +
+    safe: phrases("trigo sarraceno|(?:harina|pasta|fideos?|galletas?|tortitas?|tortillas?|espaguetis?|macarrones)\\s+de\\s+(?:trigo sarraceno|arroz|maíz|almendra|coco|garbanzo|patata|tapioca|lenteja|tomate|sésamo|dátil|cacahuete|cacao)|" +
+      "(?:buckwheat|rice|corn|almond|coconut|chickpea|potato|tapioca|lentil)[\\s-]+(?:flour|bread|noodle|pasta|spaghetti|tortilla|cracker|cake)|" +
       "(?:წიწიბურ|ბრინჯ|სიმინდ|ნუშ|ქოქოს|მუხუდო|კარტოფილ|ოსპ)\\p{L}*\\s+(?:ფქვილ|პურ|ნუდლ|ლაფშ|ვერმიშელ|მაკარონ|პასტა|ტორტილ|კრეკერ)|(?:ტომატ|პომიდვრ|პომიდორ|სეზამ|ნიორ|ნივრ|ნუშ|თხილ|არაქის)\\p{L}*\\s+პასტა"),
   },
   nuts: {
-    hit: words("nuts?(?!\\p{L})|walnut|almond|cashew|hazelnut|pistachio|pecan|macadamia|peanut|praline|marzipan|nutella|ნიგოზ|ნიგვზ|თხილ|მიწისთხილ|ნუშ|კეშიუ|ფისტ|არაქის|პეკან|მაკადამ|კაკ(?:ალ|ლ)|ნუტელ|ჩურჩხელ|ბაჟე|მარციპან"),
-    safe: phrases("(?:მუსკატ|ქოქოს)\\p{L}*\\s+კაკ"),
+    hit: words("nuts?(?!\\p{L})|walnut|almond|cashew|hazelnut|pistachio|pecan|macadamia|peanut|praline|marzipan|nutella|nuez|nueces|almendra|anacardo|avellana|pistacho|pacana|cacahuete|cacahuate|maní(?!\\p{L})|piñon|piñón|frutos secos|mazapán|turrón|ნიგოზ|ნიგვზ|თხილ|მიწისთხილ|ნუშ|კეშიუ|ფისტ|არაქის|პეკან|მაკადამ|კაკ(?:ალ|ლ)|ნუტელ|ჩურჩხელ|ბაჟე|მარციპან"),
+    safe: phrases("nuez moscada|(?:მუსკატ|ქოქოს)\\p{L}*\\s+კაკ"),
   },
   fish: {
     hit: words("\\p{L}*fish|salmon|tuna|trout|cod(?!\\p{L})|anchov|sardine|herring|mackerel|shrimp|prawn|seafood|squid|calamari|octopus|crab(?!\\p{L}*apple)|lobster|mussel|oyster|clam|caviar|roe(?!\\p{L})|sea ?bass|hake|carp(?!\\p{L})|sturgeon|halibut|tilapia|pollock|surimi|dashi|worcester|" +
+      "pescado|salmón|atún|trucha|bacalao|anchoa|boquer|arenque|caballa|merluza|lubina|dorada (?:fresca|entera|limpia)|(?:filetes?|lomos?) de dorada|bonito(?!\\p{L})|gamba|camar[oó]n|langostino|langosta|marisco|calamar|pulpo|sepia(?!\\p{L})|cangrejo|mejill|almeja|ostra|" +
       "თევზ|ვირთევზ|ორაგულ|თინუს|კალმახ|ხამს|სარდინ|ქაშაყ|სკუმბრ|კრევეტ|ზღვის პროდუქტ|ხიზილალ|კალმარ|კიბო|მიდიებ|ზუთხ|ლოქო|კობრ|ხეკ|სიბას|დორადო|ანჩოუს"),
-    safe: phrases(`oyster mushroom|კალმახა\\p{L}*\\s+სოკო|${VEGAN}`),
+    safe: phrases(`oyster mushroom|setas? (?:de )?ostra|კალმახა\\p{L}*\\s+სოკო|${VEGAN}`),
   },
-  soy: { hit: words("soy|tofu|edamame|tempeh|miso(?!\\p{L})|tamari|teriyaki|სოი|ტოფუ|ედამამ|ტემპე|მისო|ტერიაკ") },
-  sesame: { hit: words("sesame|tahin|halva|hummus|houmous|სეზამ|სესამ|ქუნჯუთ|თახინ|ტახინ|ჰუმუს|ხუმუს|ჰალვ|ხალვ") },
+  soy: { hit: words("soy|soja|tofu|edamame|tempeh|miso(?!\\p{L})|tamari|teriyaki|სოი|ტოფუ|ედამამ|ტემპე|მისო|ტერიაკ") },
+  sesame: { hit: words("sesame|sésamo|ajonjolí|tahin|halva|hummus|houmous|სეზამ|სესამ|ქუნჯუთ|თახინ|ტახინ|ჰუმუს|ხუმუს|ჰალვ|ხალვ") },
   meat: {
     hit: words("meat(?!less)|chicken|beef|pork|lamb|mutton|turkey|veal|duck|goose(?!b)|ham(?!\\p{L})|bacon|sausage|salami|prosciutto|chorizo|pepperoni|steak|mince(?!d)|liver|rabbit|lard(?!\\p{L})|gelatin|bone broth|" +
+      "carne|pollo(?!ck)|pechuga|contramuslo|ternera|vacuno|res(?!\\p{L})|buey|cerdo|cordero|pavo(?!\\p{L})|pato(?!\\p{L})|jamón|tocino|panceta|salchich|embutido|mortadela|morcilla|bistec|filete ruso|solomillo|chuleta|albóndiga|hígado|conejo|caldo de hueso|" +
       "ხორც|ქათ(?:ამ|მ)|საქონლ|ხბო|ღორ|ცხვრ|ბატკ|ინდაურ|იხვ|ლორ|ბეკონ|ძეხვ|სოსის|სალიამ|ღვიძლ|კუპატ|ქაბაბ|ბასტურმ|ბარკ(?:ალ|ლ)|კურდღ|ფარშ(?!ირ)|ჟელატინ"),
-    safe: phrases(`(?:chicken|duck|goose) egg|beef(?:steak)? tomato|lamb['’]?s lettuce|cauliflower steak|ქათმის\\s+კვერცხ|ცხვრის\\s+(?:ყველ|რძ|მაწ)|სოი\\p{L}*\\s+ხორც|${VEGAN}`),
+    safe: phrases(`(?:chicken|duck|goose) egg|beef(?:steak)? tomato|lamb['’]?s lettuce|cauliflower steak|huevos?\\s+de\\s+(?:pato|gallina|pavo)|carne\\s+de\\s+(?:soja|soya|membrillo)|ქათმის\\s+კვერცხ|ცხვრის\\s+(?:ყველ|რძ|მაწ)|სოი\\p{L}*\\s+ხორც|${VEGAN}`),
   },
-  honey: { hit: words("honey(?!dew)|თაფლ") },
+  honey: { hit: words("honey(?!dew)|miel(?!\\p{L})|თაფლ") },
 };
 
 /** True when one ingredient line plainly contains a food from the group. A safety net; the model declares allergens itself. */
@@ -119,34 +124,57 @@ export function kcalRange(p: Profile): [number, number] {
   return target ? [Math.max(MIN_KCAL, Math.ceil(target * 0.8)), Math.floor(target * 1.2)] : [MIN_KCAL, Infinity];
 }
 
+/** Checks one dish against her diet and allergies. */
+function buildRecipe(r: RawRecipe, p: Profile, _id: string): Recipe | { reason: string } {
+  const avoid = [...p.allergies, ...(p.diet === "any" ? [] : ["meat", "fish"]), ...(p.diet === "vegan" ? ["dairy", "eggs", "honey"] : [])];
+  const name = r.title.trim().slice(0, 120), ingredients = lines(r.ingredients), steps = lines(r.steps);
+  if (!name || !ingredients.length || !steps.length) return { reason: `${_id} needs a title, ingredients and steps` };
+  for (const [k, [lo, hi]] of Object.entries(RANGES)) {
+    const n = r[k as keyof typeof RANGES];
+    if (!(Number.isFinite(n) && n >= lo && n <= hi)) return { reason: `${_id}: ${k} must be from ${lo} to ${hi}` };
+  }
+  const diet = DIETS.find((d) => d === r.diet), declared = r.allergens.find((a) => p.allergies.includes(a));
+  if (!diet || DIETS.indexOf(diet) < DIETS.indexOf(p.diet)) return { reason: `${_id} is not ${p.diet}` };
+  if (declared) return { reason: `${_id} contains ${declared}` };
+  for (const line of ingredients) {
+    const bad = avoid.find((g) => contains(g, line));
+    if (bad) return { reason: `${_id}: the ingredient "${line}" looks like ${bad}` };
+  }
+  const [kcal, protein, carbs, fat, minutes] = [r.kcal, r.protein, r.carbs, r.fat, r.minutes].map(Math.round);
+  return {
+    _id, title: both(name), kcal, protein, carbs, fat, minutes, diet, allergens: ALLERGENS.filter((a) => r.allergens.includes(a)),
+    ingredients: { en: ingredients, ka: ingredients, es: ingredients }, steps: { en: steps, ka: steps, es: steps }, ...(r.photo && FOOD.has(r.photo) && { photo: r.photo }),
+  };
+}
+
+/** Calories for a replacement dish: what brings the day to her own target, without making one meal oddly small or large. */
+export function swapKcal(p: Profile, old: number, restOfDay: number) {
+  const target = calories(p);
+  return Math.round(target ? Math.min(old * 1.25, Math.max(old * 0.75, target - restOfDay)) : old);
+}
+export function buildSwap(raw: RawRecipe, p: Profile, id: string, kcal: number, old: Recipe): Recipe | { reason: string } {
+  const r = buildRecipe(raw, p, id);
+  if ("reason" in r) return r;
+  if (Math.abs(r.kcal - kcal) > kcal * 0.15) return { reason: `it has ${r.kcal} kcal, it must be close to ${kcal}` };
+  if (Object.values(old.title).some((t) => t.toLowerCase() === r.title.en.toLowerCase())) return { reason: "it is the same dish again" };
+  return r;
+}
+
 /** Checks the model's meals against her diet, allergies and calories. The reason goes back to the model. */
 export function buildMeals(raw: RawMeals, p: Profile): Meals | { reason: string } {
   const title = raw.title.trim().slice(0, 100), summary = raw.summary.trim().slice(0, 600);
   if (!title) return { reason: "the title is empty" };
   if (raw.days.length !== DAYS) return { reason: `there must be exactly ${DAYS} days` };
-  const avoid = [...p.allergies, ...(p.diet === "any" ? [] : ["meat", "fish"]), ...(p.diet === "vegan" ? ["dairy", "eggs", "honey"] : [])];
   const [min, max] = kcalRange(p), recipes: Record<string, Recipe> = {}, days: MealDay[] = [];
   for (const [i, day] of raw.days.entries()) {
     const ids = {} as MealDay;
     let total = 0;
     for (const meal of MEALS) {
-      const r = day[meal], _id = `d${i + 1}-${meal}`, name = r.title.trim().slice(0, 120), ingredients = lines(r.ingredients), steps = lines(r.steps);
-      if (!name || !ingredients.length || !steps.length) return { reason: `${_id} needs a title, ingredients and steps` };
-      for (const [k, [lo, hi]] of Object.entries(RANGES)) {
-        const n = r[k as keyof typeof RANGES];
-        if (!(Number.isFinite(n) && n >= lo && n <= hi)) return { reason: `${_id}: ${k} must be from ${lo} to ${hi}` };
-      }
-      const diet = DIETS.find((d) => d === r.diet), declared = r.allergens.find((a) => p.allergies.includes(a));
-      if (!diet || DIETS.indexOf(diet) < DIETS.indexOf(p.diet)) return { reason: `${_id} is not ${p.diet}` };
-      if (declared) return { reason: `${_id} contains ${declared}` };
-      for (const line of ingredients) {
-        const bad = avoid.find((g) => contains(g, line));
-        if (bad) return { reason: `${_id}: the ingredient "${line}" looks like ${bad}` };
-      }
-      const [kcal, protein, carbs, fat, minutes] = [r.kcal, r.protein, r.carbs, r.fat, r.minutes].map(Math.round);
-      recipes[_id] = { _id, title: both(name), kcal, protein, carbs, fat, minutes, diet, allergens: ALLERGENS.filter((a) => r.allergens.includes(a)), ingredients: { en: ingredients, ka: ingredients }, steps: { en: steps, ka: steps } };
+      const _id = `d${i + 1}-${meal}`, r = buildRecipe(day[meal], p, _id);
+      if ("reason" in r) return r;
+      recipes[_id] = r;
       ids[meal] = _id;
-      total += kcal;
+      total += r.kcal;
     }
     if (total < min || total > max) return { reason: `day ${i + 1} has ${total} kcal, it must be ${max === Infinity ? `at least ${min}` : `from ${min} to ${max}`}` };
     days.push(ids);

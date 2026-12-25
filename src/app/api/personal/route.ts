@@ -1,8 +1,10 @@
 import { getUserId } from "@/lib/auth";
 import { premiumUnlocked } from "@/lib/content";
 import type { Phase } from "@/lib/cycle";
-import { createPersonal, listPersonal, removePersonal } from "@/lib/personal-server";
-import { REQUEST_MAX, type PersonalError, type PersonalRequest } from "@/lib/personal-types";
+import { isLang } from "@/lib/i18n";
+import { MEALS } from "@/lib/types";
+import { createPersonal, listPersonal, removePersonal, swapDish } from "@/lib/personal-server";
+import { REQUEST_MAX, WISH_MAX, type PersonalError, type PersonalRequest, type SwapRequest } from "@/lib/personal-types";
 import { parseProfile } from "@/lib/state";
 
 export const maxDuration = 300;
@@ -20,14 +22,23 @@ function sameOrigin({ headers }: Request) {
   return !origin || (URL.canParse(origin) && new URL(origin).host === headers.get("host"));
 }
 
+function read(raw: string): Record<string, unknown> | null {
+  try { return JSON.parse(raw); } catch { return null; }
+}
 function parse(raw: string): PersonalRequest | null {
-  let body: Record<string, unknown> | null = null;
-  try { body = JSON.parse(raw); } catch { /* handled below */ }
+  const body = read(raw);
   const { kind, lang, phase } = body ?? {}, profile = parseProfile(body?.profile);
   const request = typeof body?.request === "string" ? body.request.trim() : "";
   const known = phase === null ? null : PHASES.find((p) => p === phase);
-  if (!profile || known === undefined || (kind !== "workout" && kind !== "meals") || (lang !== "en" && lang !== "ka") || request.length < 3 || request.length > REQUEST_MAX) return null;
+  if (!profile || known === undefined || (kind !== "workout" && kind !== "meals") || typeof lang !== "string" || !isLang(lang) || request.length < 3 || request.length > REQUEST_MAX) return null;
   return { kind, lang, request, profile, phase: known };
+}
+
+function parseSwap(raw: string): SwapRequest | null {
+  const { source, id, day, meal: m, wish, lang, profile: p } = read(raw) ?? {}, profile = parseProfile(p), meal = MEALS.find((x) => x === m);
+  if (!profile || !meal || (source !== "personal" && source !== "library") || typeof id !== "string" || !id || typeof day !== "number" || !Number.isInteger(day) || day < 0) return null;
+  if (typeof wish !== "string" || wish.length > WISH_MAX || typeof lang !== "string" || !isLang(lang)) return null;
+  return { source, id, day, meal, wish: wish.trim(), lang, profile };
 }
 
 export async function GET(req: Request) {
@@ -35,16 +46,18 @@ export async function GET(req: Request) {
   return id ? Response.json(await listPersonal(id), { headers: noStore }) : fail("signIn");
 }
 
-export async function POST(req: Request) {
+async function make<R>(req: Request, parse: (raw: string) => R | null, run: (userId: string, body: R) => Promise<{ id: string } | { error: PersonalError }>) {
   if (!sameOrigin(req)) return fail("invalid");
   const id = await getUserId(req.headers);
   if (!id) return fail("signIn");
   if (!premiumUnlocked()) return fail("locked");
   const raw = await req.text(), body = raw.length <= MAX_CHARS ? parse(raw) : null;
   if (!body) return fail("invalid");
-  const result = await createPersonal(id, body);
+  const result = await run(id, body);
   return "error" in result ? fail(result.error) : Response.json(result, { headers: noStore });
 }
+export const POST = (req: Request) => make(req, parse, createPersonal);
+export const PATCH = (req: Request) => make(req, parseSwap, swapDish);
 
 export async function DELETE(req: Request) {
   if (!sameOrigin(req)) return fail("invalid");

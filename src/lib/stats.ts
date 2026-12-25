@@ -21,3 +21,16 @@ export const nextMilestone = (total: number) => MILESTONES.find((m) => m > total
 
 /** One glass of water, in millilitres. */
 export const GLASS_ML = 200;
+export const toMl = (glasses = 0) => Math.round(glasses * GLASS_ML);
+/** Average over the days with water logged, so an unopened app does not count as a dry day. */
+export function averageMl(glasses: (number | undefined)[]) {
+  const logged = glasses.filter((n): n is number => !!n);
+  return logged.length ? Math.round(toMl(logged.reduce((a, n) => a + n, 0)) / logged.length / 10) * 10 : 0;
+}
+
+/** The heaviest set of each day, oldest first. */
+export function bestPerDay<S extends { date: string; kg: number }>(sets: S[]): S[] {
+  const days = new Map<string, S>();
+  for (const s of sets) if (s.kg > (days.get(s.date)?.kg ?? -1)) days.set(s.date, s);
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}

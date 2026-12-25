@@ -16,7 +16,7 @@ import { list } from "./workout-bits";
 const IDEAS: Record<PersonalKind, Key[]> = { workout: ["pw1", "pw2", "pw3", "pw4"], meals: ["pm1", "pm2", "pm3", "pm4"] };
 const ERRORS: Record<PersonalError, Key> = { signIn: "peSignIn", locked: "lockedText", invalid: "peInvalid", limit: "peLimit", off: "peOff", failed: "peFailed" };
 /** An answer that is not ours (a proxy timeout, no network) means the plan may still be finished on the server. */
-const errorKey = async (res: Response): Promise<Key> => ERRORS[(await res.json().catch(() => null))?.error as PersonalError] ?? "peLost";
+export const errorKey = async (res: Response): Promise<Key> => ERRORS[(await res.json().catch(() => null))?.error as PersonalError] ?? "peLost";
 
 export function Personal() {
   const { t, lang, unlocked } = useApp();

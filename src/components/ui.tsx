@@ -11,6 +11,9 @@ const paths = {
   progress: "M4 19h16M6 15l4-5 3 3 5-7",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6",
+  swap: "M5 9h13M15 6l3 3-3 3M19 15H6M9 12l-3 3 3 3",
+  sound: "M4 10v4h3.5L12 18V6L7.5 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11", mute: "M4 10v4h3.5L12 18V6L7.5 10zM16 10l4 4M20 10l-4 4",
+  close: "M6 6l12 12M18 6 6 18", list: "M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01", play: "M8 5.5v13l10.5-6.5z", pause: "M9 6v12M15 6v12", previous: "M18 6.5v11L9.5 12zM6 6.5v11", following: "M6 6.5v11l8.5-5.5zM18 6.5v11",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   back: "M14 6l-6 6 6 6", forward: "M10 6l6 6-6 6", plus: "M12 6v12M6 12h12", minus: "M6 12h12", check: "M5 12.5 10 17l9-10", down: "M6 10l6 6 6-6", trash: "M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7",
 };
@@ -25,6 +28,19 @@ export const PageHead = ({ title, text, back, backLabel }: { title: string; text
     {text && <p className="mt-2 max-w-xl text-lg text-muted">{text}</p>}
   </header>
 );
+
+/** Top of a workout or a meal plan: clean photo, title on plum. */
+export const Hero = ({ photo, title, text, back, backLabel }: { photo: ReactNode; title: string; text: string; back: string; backLabel: string }) => (
+  <div className="relative -mx-4 -mt-4 overflow-hidden bg-plum text-white sm:mx-0 sm:mt-0 sm:grid sm:min-h-80 sm:grid-cols-[1fr_1.4fr] sm:rounded-[2rem]">
+    {photo}
+    <Link href={back} aria-label={backLabel} className="absolute top-4 left-4 grid size-12 place-items-center rounded-full bg-plum/75 hover:bg-plum"><Icon name="back" /></Link>
+    <div className="@container grid content-center gap-1.5 px-5 py-6 sm:p-8 sm:pt-20">
+      <h1 className="display plum-title wrap-anywhere">{title}</h1>
+      <p className="max-w-lg text-lg">{text}</p>
+    </div>
+  </div>
+);
+export const heroPhoto = "aspect-3/2 max-h-[34dvh] w-full sm:order-last sm:aspect-auto sm:h-full sm:max-h-none";
 
 export const Skeleton = ({ label }: { label: string }) => (
   <div role="status" aria-label={label} className="grid animate-pulse gap-4 motion-reduce:animate-none">

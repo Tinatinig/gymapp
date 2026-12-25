@@ -7,7 +7,7 @@ import { calories, suitable, weeklyPlan, type Profile } from "../src/lib/plan.ts
 import { defaultReminders, dueReminders, inQuietHours, type Subscriber } from "../src/lib/reminders.ts";
 import { workouts } from "../src/content/workouts.ts";
 import { TYPES } from "../src/lib/types.ts";
-import { CLIPS, FOOD } from "../src/lib/media.ts";
+import { CLIPS, FOOD, photoOf, photoOfWorkout } from "../src/lib/media.ts";
 import { framesOf, moves } from "../src/lib/moves.ts";
 
 const run = (start: string, n: number) => Array.from({ length: n }, (_, i) => addDays(start, i));
@@ -90,7 +90,7 @@ test("no calorie target for minors or in pregnancy, no deficit when underweight"
 });
 
 import { SCHEMA, clean } from "../src/lib/schema.ts";
-import { mondayOf, weekStreak, nextMilestone, weeklyTotals } from "../src/lib/stats.ts";
+import { averageMl, bestPerDay, mondayOf, toMl, weekStreak, nextMilestone, weeklyTotals } from "../src/lib/stats.ts";
 import { exercises } from "../src/content/exercises.ts";
 import { mealPlans, recipes } from "../src/content/meals.ts";
 import { programs } from "../src/content/workouts.ts";
@@ -114,11 +114,11 @@ test("admin validation rejects bad input", () => {
 
 import { emptyState, mergeStates, parseState, toSaved, type SavedState } from "../src/lib/state.ts";
 const base = toSaved(emptyState);
-const lift = { date: "2026-01-05", exercise: "Goblet_Squat", name: { en: "a", ka: "b" }, kg: 10, reps: 10 };
-const log = (id: string) => ({ id, date: "2026-01-05", workoutId: "w", title: { en: "a", ka: "b" }, type: "yoga" as const, minutes: 10 });
+const lift = { date: "2026-01-05", exercise: "Goblet_Squat", name: { en: "a", ka: "b", es: "c" }, kg: 10, reps: 10 };
+const log = (id: string) => ({ id, date: "2026-01-05", workoutId: "w", title: { en: "a", ka: "b", es: "c" }, type: "yoga" as const, minutes: 10 });
 
 test("saved data survives a round trip and junk is dropped", () => {
-  const full: SavedState = { ...base, profile, periodDays: ["2026-01-01"], logs: [log("1")], water: { "2026-01-01": 3 }, body: [{ date: "2026-01-01", kg: 60, waist: 70 }], lifts: [lift, lift], program: { id: "p", title: { en: "a", ka: "b" }, week: ["w"], weeks: 4, done: 1 } };
+  const full: SavedState = { ...base, profile, periodDays: ["2026-01-01"], logs: [log("1")], water: { "2026-01-01": 3 }, body: [{ date: "2026-01-01", kg: 60, waist: 70 }], lifts: [lift, lift], program: { id: "p", title: { en: "a", ka: "b", es: "c" }, week: ["w"], weeks: 4, done: 1 } };
   assert.deepEqual(parseState(JSON.parse(JSON.stringify(full))), full);
   for (const junk of [null, 5, [], { logs: "x", water: [], profile: { goal: "x" }, periodDays: [{ $gt: 1 }, "2026-02-30"], body: [null, { date: "2026-01-01", kg: "60" }], extra: 1 }])
     assert.deepEqual(parseState(junk), base);
@@ -148,7 +148,7 @@ test("every exercise has a drawn animation with valid numbers", () => {
 test("every listed video and photo has its files, and a known exercise or recipe", () => {
   const file = (p: string) => assert.ok(existsSync(new URL(`../public/media/${p}`, import.meta.url)), p);
   for (const id of CLIPS) { assert.ok(moves[id], id); file(`moves/${id}.mp4`); file(`moves/${id}.jpg`); }
-  for (const id of FOOD) { assert.ok(recipes.some((r) => r._id === id), id); file(`food/${id}.jpg`); }
+  for (const id of FOOD.keys()) { assert.ok(recipes.some((r) => r._id === id), id); file(`food/${id}.jpg`); }
   for (const name of [...TYPES, "welcome"]) file(`cover/${name}.jpg`);
 });
 test("every workout shows a real video for each exercise", () => {
@@ -169,4 +169,87 @@ test("daily notes survive a round trip and drop unknown values", () => {
   assert.deepEqual(s.checkIns, { "2026-12-01": { flow: "heavy", symptoms: ["cramps"] } });
   assert.deepEqual(parseState(JSON.parse(JSON.stringify(s))).checkIns, s.checkIns);
   assert.deepEqual(mergeStates(s, parseState({ checkIns: { "2026-12-01": { mood: "sad" }, "2026-12-03": { mood: "calm" } } })).checkIns, { "2026-12-01": { flow: "heavy", symptoms: ["cramps"] }, "2026-12-03": { mood: "calm", symptoms: [] } });
+});
+
+import { es, withSpanish } from "../src/content/es.ts";
+import { noteFor, periodSnacks } from "../src/lib/cycle-notes.ts";
+import { ALLERGENS, DIETS } from "../src/lib/types.ts";
+
+test("every starter item has Spanish text that matches the English", () => {
+  const all = [...exercises, ...workouts, ...programs, ...recipes, ...mealPlans];
+  assert.equal(new Set(all.map((d) => d._id)).size, all.length);
+  assert.deepEqual(Object.keys(es).sort(), all.map((d) => d._id).sort());
+  for (const d of all) for (const [k, v] of Object.entries(d)) if (v && typeof v === "object" && "en" in v) {
+    const own = (es[d._id] as Record<string, string | string[]>)[k];
+    assert.ok(own?.length, `${d._id} ${k}`);
+    if (Array.isArray(v.en)) assert.equal(own.length, v.en.length, `${d._id} ${k}`);
+  }
+});
+test("items saved before Spanish get it, and edited Spanish is kept", () => {
+  const old = (_id: string) => ({ _id, title: { en: "A", ka: "B" }, minutes: 5 });
+  assert.deepEqual(withSpanish(old("home-core")), { _id: "home-core", title: { en: "A", ka: "B", es: "Abdomen en casa" }, minutes: 5 });
+  assert.deepEqual(withSpanish(old("new")).title, { en: "A", ka: "B", es: "A" });
+  assert.deepEqual(withSpanish({ _id: "home-core", title: { en: "A", ka: "B", es: "C" } }).title.es, "C");
+  assert.deepEqual(parseState({ logs: [{ ...log("1"), title: { en: "a", ka: "b" } }] }).logs[0].title, { en: "a", ka: "b", es: "a" });
+});
+test("each cycle day has its note", () => {
+  const days = run("2026-01-01", 5), note = (d: string) => noteFor(cycleInfo(days.filter((x) => x <= d), fb, d)!);
+  assert.deepEqual(["01-02", "01-03", "01-08", "01-14", "01-18", "01-24", "01-31"].map((d) => note(`2026-${d}`)), ["period1", "period2", "follicular", "ovulatory", "luteal1", "luteal2", "late"]);
+});
+test("period snacks respect diet and allergies and never run out", () => {
+  for (const diet of DIETS) for (let day = 1; day <= 15; day++) {
+    assert.equal(new Set(periodSnacks(day, { diet, allergies: ALLERGENS })).size, 3);
+    assert.equal(new Set(periodSnacks(day, { diet, allergies: [] })).size, 3);
+    if (diet === "vegan") assert.ok(!periodSnacks(day, { diet, allergies: [] }).some((s) => ["egg", "matsoni", "chocolate"].includes(s)));
+  }
+});
+test("every dish gets a photo that exists", () => {
+  for (const r of recipes) assert.ok(FOOD.has(photoOf(r, "lunch")), r._id);
+  assert.equal(photoOf({ _id: "x", photo: "tofu-rice" }, "snack"), "tofu-rice");
+  for (const m of ["breakfast", "lunch", "dinner", "snack"] as const) assert.ok(FOOD.has(photoOf({ _id: "x", photo: "nope" }, m)));
+});
+
+import { continuesProgram, liftsOf, minutesOf, nextLeft, restBetween, stepsOf } from "../src/lib/session.ts";
+test("a session can be short, pauses between exercises and counts only finished sets", () => {
+  const items = [{ exercise: "a", sets: 2, reps: 10, secs: 0, rest: 0 }, { exercise: "b", sets: 3, reps: 0, secs: 60, rest: 30 }];
+  const full = stepsOf(items, false);
+  assert.equal(full.length, 5);
+  assert.deepEqual(stepsOf(items, true).map((s) => [s.n, s.set]), [[0, 1], [1, 1]]);
+  assert.deepEqual(full.slice(1).map((to, i) => restBetween(full[i], to)), [0, 10, 30, 30]);
+  assert.equal(nextLeft(full, new Set(), -1), 0);
+  assert.equal(nextLeft(full, new Set([0, 2, 3]), 0), 1);
+  assert.equal(nextLeft(full, new Set([2, 3, 4]), 4), 0, "skipped sets come back after the last one");
+  assert.equal(nextLeft(full, new Set([0, 1, 2, 3, 4]), 4), -1);
+  assert.deepEqual(liftsOf(full, new Set([0, 1, 2]), () => true), [{ exercise: "a", reps: 10, sets: 2 }]);
+  assert.deepEqual(liftsOf(full, new Set([0]), () => false), []);
+  assert.equal(minutesOf(full.slice(2, 4)), 3);
+  for (const w of workouts) assert.equal(minutesOf(stepsOf(w.items, false)), w.minutes, w._id);
+  const p = { week: ["x", "y"], weeks: 1, done: 1 };
+  assert.deepEqual([continuesProgram(p, { _id: "y" }), continuesProgram(p, { _id: "x" }), continuesProgram({ ...p, done: 2 }, { _id: "x" }), continuesProgram(null, { _id: "x" })], [true, false, false, false]);
+});
+test("library workouts show different photos, each from one of its own exercises", () => {
+  const photos = workouts.map((w) => photoOfWorkout(w) ?? w.type);
+  assert.equal(new Set(photos).size, workouts.length);
+  for (const w of workouts) assert.ok(["prenatal", "postnatal"].includes(w.type) || w.items.some((i) => i.exercise === photoOfWorkout(w)), w._id);
+  assert.equal(photoOfWorkout({ _id: "x", type: "yoga", items: [{ exercise: "gone" }] }), undefined);
+});
+
+import { scaled } from "../src/lib/amounts.ts";
+test("ingredient amounts follow the portion, and unclear lines keep the sum visible", () => {
+  assert.deepEqual(["50 g oats", "15 გ ნიგოზი", "2 eggs", "1 cdta. de miel", "Lemon", "1 tin (120 g) tuna", "½ onion", "2-3 carrots"].map((x) => scaled(x, 1.25)),
+    ["65 g oats", "19 გ ნიგოზი", "2½ eggs", "1¼ cdta. de miel", "Lemon", "1 tin (120 g) tuna × 1.25", "⅔ onion", "2-3 carrots × 1.25"]);
+  assert.deepEqual(["1,000 ml water", "0.1 kg butter", "1/2 lemon", "1 1/2 cups milk", "1½ tbsp oil", "⅛ tsp salt"].map((x) => scaled(x, 1.5)),
+    ["1500 ml water", "150 g butter", "¾ lemon", "2¼ cups milk", "2¼ tbsp oil", "⅛ tsp salt"]);
+  assert.equal(scaled("1 grape", 0.5), "½ grape");
+  assert.equal(scaled("50 g oats", 1), "50 g oats");
+});
+
+test("water averages skip empty days and custom amounts keep their millilitres", () => {
+  assert.equal(averageMl([8, 0, undefined, 4]), 1200);
+  assert.equal(averageMl([]), 0);
+  for (const ml of [1, 330, 335, 5999]) assert.equal(toMl(ml / 200), ml);
+});
+test("a lift keeps its heaviest set per day, in date order", () => {
+  const set = (date: string, kg: number) => ({ date, kg });
+  assert.deepEqual(bestPerDay([set("2026-01-05", 8), set("2026-01-02", 0), set("2026-01-05", 10), set("2026-01-05", 9)]), [set("2026-01-02", 0), set("2026-01-05", 10)]);
 });

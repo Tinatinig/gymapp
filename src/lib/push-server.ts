@@ -5,6 +5,7 @@ import { pushCol, type PushDoc } from "./db";
 import { isDate } from "./dates";
 import { APP_NAME, isLang } from "./i18n";
 import type { ReminderSettings } from "./reminders";
+import type { Lang } from "./types";
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
 export const safeEqual = (a: string, b: string) => timingSafeEqual(sha(a), sha(b));
@@ -31,7 +32,7 @@ export function parseSubscriber(b: unknown): Pick<PushDoc, "subscription" | "lan
   if (!s || !time(s.gym?.time) || !time(s.quiet?.from) || !time(s.quiet?.to) || !(s.water?.every >= 60 && s.water.every <= 720)) return null;
   if (!Array.isArray(s.gym.days) || !s.gym.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return null;
   return {
-    subscription: { endpoint: x.subscription!.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } }, lang: x.lang as "en" | "ka", tz: x.tz!, nextPeriod: x.nextPeriod!,
+    subscription: { endpoint: x.subscription!.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } }, lang: x.lang as Lang, tz: x.tz!, nextPeriod: x.nextPeriod!,
     settings: { water: { on: !!s.water.on, every: s.water.every }, gym: { on: !!s.gym.on, days: [...new Set(s.gym.days)], time: s.gym.time }, period: { on: !!s.period?.on }, quiet: { from: s.quiet.from, to: s.quiet.to } },
   };
 }

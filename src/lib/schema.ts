@@ -15,7 +15,7 @@ const premium: Field = { key: "premium", label: "Premium (locked)", kind: "bool"
 const num = (key: string, label: string, min: number, max: number, step?: number): Field => ({ key, label, kind: "number", min, max, step });
 
 export const SCHEMA: Record<CollectionName, { label: string; fields: Field[] }> = {
-  exercises: { label: "Exercises", fields: [{ key: "name", label: "Name", kind: "text2" }, { key: "steps", label: "Instructions", kind: "lines2", hint: "One step per line, same number in both languages" }, level,
+  exercises: { label: "Exercises", fields: [{ key: "name", label: "Name", kind: "text2" }, { key: "steps", label: "Instructions", kind: "lines2", hint: "One step per line, same number in all languages" }, level,
     { key: "muscles", label: "Muscles", kind: "multi", options: MUSCLES }, { key: "equipment", label: "Equipment", kind: "multi", options: EQUIPMENT },
     { key: "images", label: "Images", kind: "lines", hint: "Up to two, one per line: https://… or /exercises/file.jpg. Two images alternate to show the movement." }] },
   workouts: { label: "Workouts", fields: [title, summary, type, level, { key: "muscles", label: "Focus", kind: "multi", options: MUSCLES }, premium,
@@ -45,8 +45,8 @@ export function clean(fields: Field[], input: unknown, refs: Refs): { value: Rec
     const v = src[f.key], pair = (v ?? {}) as Rec;
     const fail = (m: string) => errors.push(`${f.label}: ${m}`);
     switch (f.kind) {
-      case "text2": { const o = { en: str(pair.en), ka: str(pair.ka) }; if (!o.en || !o.ka) fail("fill in both languages"); value[f.key] = o; break; }
-      case "lines2": { const o = { en: lines(pair.en), ka: lines(pair.ka) }; if (!o.en.length || !o.ka.length) fail("fill in both languages"); value[f.key] = o; break; }
+      case "text2": { const o = { en: str(pair.en), ka: str(pair.ka), es: str(pair.es) }; if (!o.en || !o.ka || !o.es) fail("fill in all languages"); value[f.key] = o; break; }
+      case "lines2": { const o = { en: lines(pair.en), ka: lines(pair.ka), es: lines(pair.es) }; if (!o.en.length || !o.ka.length || !o.es.length) fail("fill in all languages"); value[f.key] = o; break; }
       case "lines": { const o = lines(v); if (o.some((x) => !/^(https:\/\/|\/(?!\/))/.test(x))) fail("addresses must start with https:// or /"); value[f.key] = o; break; }
       case "bool": value[f.key] = v === true; break;
       case "number": { const n = Number(v); if (v === "" || !Number.isFinite(n) || n < f.min || n > f.max) fail(`must be from ${f.min} to ${f.max}`); value[f.key] = n; break; }
