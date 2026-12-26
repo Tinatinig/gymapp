@@ -47,3 +47,8 @@ next-env.d.ts
 /.claude/*
 !/.claude/launch.json
 /.impeccable
+
+# built by scripts/clips/build.py
+/scripts/clips/*.blend*
+/scripts/clips/out/
+__pycache__/

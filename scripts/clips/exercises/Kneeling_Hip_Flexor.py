@@ -1,0 +1,3 @@
+def k(e,p,sp,hy,hz,act): return dict(anchor=("kneeR",(-.10,.02,.058)),rot=(p,0,0),spine=(sp,0,0),head=(0,0,0),legR={"hip":(p-e,0,0),"kneeflex":90-e,"ankle":85},legL={"foot":(.10,-.47,.081),"knee":(.05,-1,.4),"toes":(.05,-1,0)},armL={"hand":(.15,hy,hz),"elbow":(1,.6,-.1),"fingers":(-.35,-1,-.1),"palm":(-.1,0,-1),"grip":.15},armR={"hand":(-.0,hy+.02,hz),"elbow":(-1,.6,-.1),"fingers":(.45,-1,-.1),"palm":(.1,0,-1),"grip":.15},act=act)
+A=k(2,2,-2,-.26,.60,.3); B=k(30,-9,9,-.37,.59,1)
+EX=dict(primary=["hip_flexors.R"],secondary=["quads.R"],props=["mat"],mat_at=(0,0),secs=8,cam=(285,9),keys=[(0,A),(.06,A),(.40,B),(.78,B),(.98,A)])

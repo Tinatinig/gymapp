@@ -1,0 +1,12 @@
+L={"foot":(.12,-.24,.075),"knee":(-.1,-1,0),"toes":(-.25,-1,0)}
+R0={"foot":(-.13,.27,.128),"knee":(-.45,-1,0),"toes":(-.55,-1,-.75),"toebend":33}
+R1={"foot":(-.182,.27,.138),"knee":(.1,-1,-.1),"toes":(.05,-1,-.85),"toebend":34}
+gL={"hand":(.085,-.27,1.365),"elbow":(.45,-.2,-1),"palm":(-.7,.7,0),"grip":1}
+gR={"hand":(-.085,-.22,1.365),"elbow":(-.5,-.1,-1),"palm":(.7,.7,0),"grip":1}
+pL={"hand":(.02,-.645,1.34),"elbow":(.6,0,-1),"palm":(-.5,0,-1),"grip":1}
+pR={"hand":(-.02,-.70,1.34),"elbow":(-.6,0,-1),"palm":(.5,0,-1),"grip":1}
+guard=dict(root=(0,.02,.82),rot=(5,-22,0),spine=(4,0,-10),head=(0,0,28),legL=L,legR=R0,armL=gL,armR=gR,act=.35)
+jab=dict(guard,root=(0,-.01,.82),rot=(5,-30,0),spine=(4,0,-16),head=(0,0,42),armL=pL,act=1)
+cross=dict(guard,root=(.01,-.05,.82),rot=(6,30,0),spine=(4,0,26),head=(0,0,-50),legR=R1,armL=dict(gL,hand=(.10,-.19,1.355)),armR=pR,act=1)
+EX=dict(primary=["front_delts","obliques"],secondary=["triceps","chest","abs","calves"],secs=2.6,cam=(38,9),flow=.03,
+ keys=[(0,guard),(.1,guard),(.22,jab),(.29,jab),(.41,guard),(.53,guard),(.67,cross),(.75,cross),(.9,guard)])

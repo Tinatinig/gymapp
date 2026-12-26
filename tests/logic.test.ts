@@ -8,7 +8,6 @@ import { defaultReminders, dueReminders, inQuietHours, type Subscriber } from ".
 import { workouts } from "../src/content/workouts.ts";
 import { TYPES } from "../src/lib/types.ts";
 import { CLIPS, FOOD, photoOf, photoOfWorkout } from "../src/lib/media.ts";
-import { framesOf, moves } from "../src/lib/moves.ts";
 
 const run = (start: string, n: number) => Array.from({ length: n }, (_, i) => addDays(start, i));
 const fb = { cycleLength: 28, periodLength: 5 };
@@ -131,27 +130,14 @@ test("merging two devices loses nothing and keeps repeated sets", () => {
   assert.deepEqual(mergeStates(a, a), a);
   assert.equal(mergeStates(base, { ...b, waterGoal: 10 }).waterGoal, 10);
 });
-test("every exercise has a drawn animation with valid numbers", () => {
-  for (const e of exercises) {
-    assert.ok(moves[e._id], e._id);
-    // Blending only works between limbs described the same way.
-    for (const k of ["a", "A", "l", "L"] as const) {
-      const limbs = moves[e._id].poses.map((p) => p[k] ?? p[k === "A" ? "a" : "l"]);
-      assert.ok(limbs.every((w) => w && w.length === limbs[0]!.length && w[2] === limbs[0]![2]), `${e._id} ${k}`);
-    }
-    const { frames, times } = framesOf(moves[e._id]);
-    assert.equal(frames.length, times.length);
-    assert.ok(times.every((t, i) => !i || t > times[i - 1]), e._id);
-    assert.ok(!JSON.stringify(frames).includes("NaN"), e._id);
-  }
-});
-test("every listed video and photo has its files, and a known exercise or recipe", () => {
+test("every exercise has a clip, and every listed clip and photo has its files", () => {
   const file = (p: string) => assert.ok(existsSync(new URL(`../public/media/${p}`, import.meta.url)), p);
-  for (const id of CLIPS) { assert.ok(moves[id], id); file(`moves/${id}.mp4`); file(`moves/${id}.jpg`); }
+  assert.deepEqual([...CLIPS].sort(), exercises.map((e) => e._id).sort());
+  for (const id of CLIPS) { file(`moves/${id}.mp4`); file(`moves/${id}.jpg`); }
   for (const id of FOOD.keys()) { assert.ok(recipes.some((r) => r._id === id), id); file(`food/${id}.jpg`); }
   for (const name of [...TYPES, "welcome"]) file(`cover/${name}.jpg`);
 });
-test("every workout shows a real video for each exercise", () => {
+test("every workout shows a clip for each exercise", () => {
   for (const w of workouts) for (const i of w.items) assert.ok(CLIPS.has(i.exercise), `${w._id}: ${i.exercise}`);
 });
 test("cycle history keeps finished cycles only", () => {

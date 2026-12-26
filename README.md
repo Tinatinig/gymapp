@@ -44,6 +44,6 @@ To change settings on the live site later, edit `.env.vercel` (git-ignored) and 
 ## Before a public launch
 
 - Have a qualified professional review the prenatal and postnatal workouts, and a native editor review the Georgian and Spanish texts.
-- Exercise videos, food photos and covers are in `public/media`; sources and licences are in `public/media/SOURCES.md`. `src/lib/media.ts` lists what exists. An exercise without a video shows a drawn animation (`src/lib/moves.ts`). The photos in `public/exercises` are only a last fallback; most show men. Check where they came from before commercial use, or delete them.
+- Exercise videos, food photos and covers are in `public/media`; sources and licences are in `public/media/SOURCES.md`. `src/lib/media.ts` lists what exists. The exercise clips are our own 3D animations; `scripts/clips` holds their source. Have a trainer review them. The photos in `public/exercises` are only a fallback for exercises without a clip; most show men. Check where they came from before commercial use, or delete them.
 - Connect an email service for password reset and email verification.
 - Add a privacy policy. Cycle data is sensitive health data in many countries.
