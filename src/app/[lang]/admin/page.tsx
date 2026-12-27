@@ -9,6 +9,7 @@ import { Icon, PageHead } from "@/components/ui";
 import { getViewer } from "@/lib/admin";
 import { listUsers, PAGE, SHOW } from "@/lib/admin-data";
 import { locale, translator, type Key } from "@/lib/i18n";
+import { countOpen } from "@/lib/messages";
 import type { Lang } from "@/lib/types";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -27,7 +28,7 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
   if (!viewer.admin) notFound();
   const p = await searchParams, q = typeof p.q === "string" ? p.q.trim() : "", oldest = p.sort === "oldest";
   const show = SHOW.find((s) => s === p.show) ?? "all", page = Math.min(100_000, Math.max(1, Math.floor(Number(p.page)) || 1));
-  const { counts, rows } = await listUsers({ q, show, page, oldest }), last = Math.max(1, Math.ceil(counts[show] / PAGE));
+  const [{ counts, rows }, open] = await Promise.all([listUsers({ q, show, page, oldest }), countOpen()]), last = Math.max(1, Math.ceil(counts[show] / PAGE));
   const href = (to: { show?: string; page?: number; oldest?: boolean }) => {
     const s = to.show ?? show, n = to.page ?? 1;
     return `/${lang}/admin?${new URLSearchParams({ ...(q && { q }), ...(s !== "all" && { show: s }), ...((to.oldest ?? oldest) && { sort: "oldest" }), ...(n > 1 && { page: String(n) }) })}`;
@@ -38,7 +39,7 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
   return (
     <>
       <AutoRefresh />
-      <PageHead title={t("aUsers")} />
+      <div className="flex flex-wrap items-start justify-between gap-x-6"><PageHead title={t("aUsers")} /><Link href={`/${lang}/admin/messages`} className="btn-quiet mb-5">{t("aMessages")}{open > 0 && <span className="rounded-full bg-rose px-2 text-sm text-on tabular-nums">{open}</span>}</Link></div>
       <nav aria-label={t("aUsers")} className="mb-5 flex overflow-x-auto border-b border-line">
         {SHOW.map((s) => <Link key={s} href={href({ show: s })} aria-current={s === show ? "page" : undefined} className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 whitespace-nowrap sm:px-4 ${s === show ? "border-rose font-semibold text-rose" : "border-transparent text-muted hover:text-ink"}`}>{t(LABEL[s])}<span className="text-sm tabular-nums">{counts[s]}</span></Link>)}
       </nav>

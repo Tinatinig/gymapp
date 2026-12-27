@@ -4,6 +4,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { customSession } from "better-auth/plugins";
 import { isAdminUser } from "./admin-access";
 import { db, personalCol, userStateCol } from "./db";
+import { messagesCol } from "./messages";
 import { isPremium, type Premium } from "./premium";
 import { signupInfo } from "./signup";
 
@@ -45,6 +46,7 @@ async function create() {
         beforeDelete: async (user) => {
           await (await personalCol()).deleteMany({ userId: user.id });
           await (await userStateCol()).deleteOne({ _id: user.id });
+          await (await messagesCol()).deleteMany({ userId: user.id });
         },
       },
     },

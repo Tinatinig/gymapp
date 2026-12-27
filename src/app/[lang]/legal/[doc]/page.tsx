@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHead } from "@/components/ui";
-import { CONTACT_EMAIL, legal, LEGAL_UPDATED } from "@/content/legal";
+import { legal, LEGAL_UPDATED } from "@/content/legal";
 import { formatDate, translator } from "@/lib/i18n";
 import { LEGAL } from "@/lib/legal-pages";
 import type { Lang } from "@/lib/types";
@@ -27,7 +27,7 @@ export default async function Page({ params }: PageProps<"/[lang]/legal/[doc]">)
       <PageHead title={page.title} text={page.intro} />
       {name === "delete-account" && <Link className="btn mb-8" href={`/${lang}/settings`}>{t("openSettings")}</Link>}
       <div className="grid gap-7">{page.parts.map(([title, ...text]) => <section key={title}><h2 className="display text-xl">{title}</h2>{text.map((p) => <p key={p} className="mt-2">{p}</p>)}</section>)}
-        {CONTACT_EMAIL && <section><h2 className="display text-xl">{t("contact")}</h2><p className="mt-2"><a className="text-rose underline underline-offset-4" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p></section>}</div>
+        <section><h2 className="display text-xl">{t("contact")}</h2><p className="mt-2 mb-4">{t("ctText")}</p><Link className="btn-quiet" href={`/${lang}/contact`}>{t("ctWrite")}</Link></section></div>
       <p className="mt-9 text-sm text-muted">{t("legalUpdated", { date: `${formatDate(LEGAL_UPDATED, lang)} ${LEGAL_UPDATED.slice(0, 4)}` })}</p>
     </article>
   );

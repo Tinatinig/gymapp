@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
 import { PAID } from "@/lib/challenges";
 import { db } from "@/lib/db";
+import { messagesCol } from "@/lib/messages";
 import { endOfDay, isPremium, validUntil, type Premium } from "@/lib/premium";
 
 /** `until` is the last day of Premium, or null for no end date. "free" ends Premium now. */
@@ -31,4 +32,19 @@ export async function setChallenge(user: string, id: string, open: boolean): Pro
   const { matchedCount } = await (await db()).collection("user").updateOne({ _id: new ObjectId(user) }, open ? { $set: { [own]: new Date() }, $unset: { [asked]: "" } } : { $unset: { [own]: "", [asked]: "" } });
   refresh();
   return matchedCount > 0;
+}
+
+export async function setMessageDone(id: string, done: boolean): Promise<boolean> {
+  await requireAdmin();
+  if (typeof id !== "string" || typeof done !== "boolean") return false;
+  const { matchedCount } = await (await messagesCol()).updateOne({ _id: id }, { $set: { done } });
+  refresh();
+  return matchedCount > 0;
+}
+export async function deleteMessage(id: string): Promise<boolean> {
+  await requireAdmin();
+  if (typeof id !== "string") return false;
+  const { deletedCount } = await (await messagesCol()).deleteOne({ _id: id });
+  refresh();
+  return deletedCount > 0;
 }

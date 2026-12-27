@@ -372,3 +372,13 @@ test("challenges from two devices are joined and unknown ones dropped", () => {
   const m = mergeStates(on(["2026-01-01"], "2026-01-02", ["water", "x"]), on(["2026-01-02", "bad"], "2026-01-02", ["workout"])).challenges;
   assert.deepEqual(m.map((c) => [c.id, c.days, c.ticks.done.sort()]), [["stretch-7", ["2026-01-01", "2026-01-02"], ["water", "workout"]]]);
 });
+
+import { isEmail } from "../src/lib/topics.ts";
+import { legal } from "../src/content/legal.ts";
+test("a contact email is one address that is safe in a mail link", () => {
+  for (const ok of ["a@b.ge", "first.last+x@mail.example.com"]) assert.ok(isEmail(ok), ok);
+  for (const bad of ["", "a@b", "a b@c.ge", "a@b.ge?bcc=x@y.ge", "a@b.ge&cc=x", "a@b.ge\nx@y.ge", `${"a".repeat(260)}@b.ge`, null, { $ne: 1 }]) assert.ok(!isEmail(bad), String(bad));
+});
+test("every legal page has the same parts in each language", () => {
+  for (const [doc, p] of Object.entries(legal)) for (const lang of ["ka", "es"] as const) assert.deepEqual(p[lang].parts.map((x) => x.length), p.en.parts.map((x) => x.length), `${doc} ${lang}`);
+});
