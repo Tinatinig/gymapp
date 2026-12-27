@@ -2,6 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import type { Filter } from "mongodb";
 import { withSpanish } from "@/content/es";
+import { programs as starters } from "@/content/workouts";
 import { col } from "./db";
 import { FOOD, photoOf } from "./media";
 
@@ -32,7 +33,9 @@ export async function getWorkout(id: string) {
   return { workout, exercises: exercises as Record<string, Exercise> };
 }
 
-export const listPrograms = (): Promise<Program[]> => all("programs");
+/** Programs saved before goals existed take theirs from the starter content. */
+export const listPrograms = async (): Promise<Program[]> =>
+  (await all("programs")).map((p) => ({ ...p, goal: p.goal ?? starters.find((s) => s._id === p._id)?.goal ?? "maintain" }));
 export async function getProgram(id: string) {
   const program = await one("programs", id);
   if (!program) return null;
@@ -56,15 +59,15 @@ export async function listMealPlans(): Promise<PlanCard[]> {
     return { ...card, photo, kcal: Math.round(total / Math.max(1, days.length) / 50) * 50, allergens: [...new Set(used.flatMap((r) => r.allergens))] };
   });
 }
-/** Every dish with the meals it is used for. Recipes found only in locked plans come without ingredients and steps. */
+/** Every dish with the meals it suits. Recipes found only in locked plans come without ingredients and steps. */
 export type Dish = { r: Recipe; meals: Meal[]; locked: boolean };
 export async function listDishes(): Promise<Dish[]> {
   const [plans, recipes] = await Promise.all([all("mealPlans"), all("recipes")]);
   return recipes.flatMap((r) => {
     const using = plans.filter((p) => recipeIds(p).includes(r._id));
-    if (!using.length) return [];
-    const locked = using.every(isLocked), none = { en: [], ka: [], es: [] };
-    return [{ r: locked ? { ...r, ingredients: none, steps: none } : r, meals: MEALS.filter((m) => using.some((p) => p.days.some((d) => d[m] === r._id))), locked }];
+    if (!using.length && !r.meals?.length) return [];
+    const locked = using.length > 0 && using.every(isLocked), none = { en: [], ka: [], es: [] };
+    return [{ r: locked ? { ...r, ingredients: none, steps: none } : r, meals: MEALS.filter((m) => r.meals?.includes(m) || using.some((p) => p.days.some((d) => d[m] === r._id))), locked }];
   });
 }
 export async function getMealPlan(id: string) {

@@ -247,6 +247,26 @@ def put_bells(J,frame=None):
         if frame is not None and e.name in prevq and prevq[e.name].dot(q)<0: q.negate()
         prevq[e.name]=q.copy(); e.location=a.tolist(); e.rotation_quaternion=q
         if frame is not None: e.keyframe_insert("location",frame=frame); e.keyframe_insert("rotation_quaternion",frame=frame)
+# ---- machines: EX["machine"]=f(J,t) returns the same list of parts for every moment, placed from her joints J and the time t (0..1):
+#   ("box",centre,(x,y,z) size,colour[,turn]) turn = (rx,ry,rz) degrees or a 3x3 matrix, ("rod",from,to,radius,colour): a tube whose length may change
+MATS={}; mach=[]
+COL=dict(frame=("3a3541",.5,0),pad=("2b2630",.75,0),yel=("f6b93b",.5,0),steel=("c9ced6",.3,.8),belt=("25212a",.9,0),mark=("55505c",.9,0),plate=("4a4552",.55,.2),cable=("1b181f",.5,0),screen=("7fd6ff",.4,0),red=("e2574c",.5,0))
+def put_machine(J,t,frame=None):
+    if "machine" not in X: return
+    for i,q in enumerate(X["machine"](J,t%1)):
+        c=q[4] if q[0]=="rod" else q[3]
+        if c not in MATS: MATS[c]=mat("M_"+c,*COL[c])
+        if q[0]=="rod":
+            a,b=np.array(q[1],float),np.array(q[2],float); l=np.linalg.norm(b-a); at_=(a+b)/2; Rm=arc(ZZ,b-a)
+            if i==len(mach): mach.append((cyl(q[3],l,(0,0,0),(0,0,0),MATS[c],min(.006,q[3]*.3),28),l))
+            sc_=(1,1,l/mach[i][1])
+        else:
+            at_=np.array(q[1],float); u=q[4] if len(q)>4 else (0,0,0); Rm=np.array(u) if np.shape(u)==(3,3) else R(ZZ,u[2])@R(YY,u[1])@R(XX,u[0])
+            if i==len(mach): mach.append((box(q[2],(0,0,0),MATS[c],min(.02,min(q[2])*.3)),1))
+            sc_=(1,1,1)
+        o=mach[i][0]; o.rotation_mode='QUATERNION'; o.location=at_.tolist(); o.rotation_quaternion=Matrix(Rm.tolist()).to_quaternion(); o.scale=sc_
+        if frame is not None:
+            for k in("location","rotation_quaternion","scale"): o.keyframe_insert(k,frame=frame)
 # ---- camera: az 0 = in front of her world -Y side, 90 = from her left (+X), 180 = behind
 sols=[solve(at(i/24)) for i in range(24)]
 pts=np.array([J[k] for _,J in sols for k in J if isinstance(J[k],np.ndarray) and J[k].shape==(3,)]+[tuple(e) for e in X.get("frame_also",[])])
@@ -309,7 +329,7 @@ if mode in("--sheet","--still","--strip"):
     if mode=="--sheet": r.resolution_percentage=60; sc.eevee.taa_render_samples=8
     r.image_settings.file_format='JPEG' if mode=="--still" else 'PNG'; r.image_settings.quality=86
     for i,t in enumerate(ts):
-        o,J=solve(at(t)); apply(o); put_bells(J); put_floor(t); actn.default_value=act(at(t)); r.filepath=f"{OUT}/{name}"+(".jpg" if mode=="--still" else f"_s{i}.png"); bpy.ops.render.render(write_still=True); fs.append(r.filepath)
+        o,J=solve(at(t)); apply(o); put_bells(J); put_machine(J,t); put_floor(t); actn.default_value=act(at(t)); r.filepath=f"{OUT}/{name}"+(".jpg" if mode=="--still" else f"_s{i}.png"); bpy.ops.render.render(write_still=True); fs.append(r.filepath)
     if mode=="--sheet":
         ims=[]
         for f in fs:
@@ -320,6 +340,6 @@ if mode in("--sheet","--still","--strip"):
 else:
     P_=frames()
     for i in range(N):
-        p=P_[i]; o,J=solve(p); apply(o,i+1); put_bells(J,i+1); put_floor(i/N,i+1); actn.default_value=act(p); actn.keyframe_insert("default_value",frame=i+1)
+        p=P_[i]; o,J=solve(p); apply(o,i+1); put_bells(J,i+1); put_machine(J,i/N,i+1); put_floor(i/N,i+1); actn.default_value=act(p); actn.keyframe_insert("default_value",frame=i+1)
     sc.frame_start,sc.frame_end=1,N; s=r.image_settings; s.media_type='VIDEO'; s.file_format='FFMPEG'; r.ffmpeg.format='MPEG4'; r.ffmpeg.codec='H264'; r.ffmpeg.constant_rate_factor='MEDIUM'; r.ffmpeg.audio_codec='NONE'; r.ffmpeg.gopsize=30
     r.filepath=f"{OUT}/{name}.mp4"; r.use_file_extension=False; bpy.ops.render.render(animation=True); print("VIDEO",r.filepath,N,"frames")

@@ -80,6 +80,13 @@ test("weekly plan respects equipment, level and maternity", () => {
   assert.ok(weeklyPlan({ ...profile, maternity: "pregnant" }, workouts).every((p) => p.workout.type === "prenatal"));
   assert.ok(suitable({ ...profile, level: "advanced", equipment: ["dumbbells", "bench"] }, workouts).every((w) => !["prenatal", "postnatal"].includes(w.type)));
 });
+test("gym machines enter the plan only of women who have them", () => {
+  const gym = { ...profile, equipment: ["machines"] };
+  for (const goal of ["lose", "maintain", "gain"] as const) {
+    assert.ok(weeklyPlan({ ...gym, goal }, workouts).some((p) => p.workout.type === "machines"), goal);
+    assert.ok(weeklyPlan({ ...profile, goal, equipment: ["dumbbells", "bench"] }, workouts).every((p) => !p.workout.equipment.some((e) => ["machines", "treadmill", "stairmaster"].includes(e))), goal);
+  }
+});
 test("no calorie target for minors or in pregnancy, no deficit when underweight", () => {
   assert.equal(calories({ ...profile, age: 16 }), null);
   assert.equal(calories({ ...profile, maternity: "pregnant" }), null);
@@ -105,6 +112,15 @@ test("all starter content passes the admin form's own validation", () => {
   const refs = { exercises: ids(exercises), workouts: ids(workouts), recipes: ids(recipes) };
   for (const [name, docs] of Object.entries({ exercises, workouts, programs, recipes, mealPlans }))
     for (const d of docs) assert.deepEqual(clean(SCHEMA[name as "recipes"].fields, d, refs).errors, [], d._id);
+});
+test("every gym machine has a setup in three languages, and the admin form may leave it out but not half filled", () => {
+  for (const e of exercises) {
+    assert.equal(!!e.setup, e.equipment.some((x) => ["machines", "treadmill", "stairmaster"].includes(x)), e._id);
+    if (e.setup) { assert.ok(e.setup.en.length >= 3, e._id); assert.deepEqual([e.setup.ka.length, e.setup.es.length], [e.setup.en.length, e.setup.en.length], e._id); }
+  }
+  const save = (setup: unknown) => clean(SCHEMA.exercises.fields, { ...exercises[0], setup }, {});
+  assert.deepEqual([save({ en: [""], ka: [], es: [] }).errors, "setup" in save({ en: [""], ka: [], es: [] }).value], [[], false]);
+  assert.equal(save({ en: ["a"], ka: ["b"], es: [] }).errors.length, 1);
 });
 test("admin validation rejects bad input", () => {
   const { errors } = clean(SCHEMA.exercises.fields, { name: { en: "A" }, level: "x", images: ["javascript:alert(1)", "//evil.com/a"] }, {});
@@ -135,7 +151,8 @@ test("every exercise has a clip, and every listed clip and photo has its files",
   assert.deepEqual([...CLIPS].sort(), exercises.map((e) => e._id).sort());
   for (const id of CLIPS) { file(`moves/${id}.mp4`); file(`moves/${id}.jpg`); }
   for (const id of FOOD.keys()) { assert.ok(recipes.some((r) => r._id === id), id); file(`food/${id}.jpg`); }
-  for (const name of [...TYPES, "welcome"]) file(`cover/${name}.jpg`);
+  for (const name of TYPES.filter((x) => x !== "machines")) file(`cover/${name}.jpg`);
+  for (const name of ["hero", "hero-woman"]) file(`cover/${name}.webp`);
 });
 test("every workout shows a clip for each exercise", () => {
   for (const w of workouts) for (const i of w.items) assert.ok(CLIPS.has(i.exercise), `${w._id}: ${i.exercise}`);
@@ -215,7 +232,7 @@ test("a session can be short, pauses between exercises and counts only finished 
 });
 test("library workouts show different photos, each from one of its own exercises", () => {
   const photos = workouts.map((w) => photoOfWorkout(w) ?? w.type);
-  assert.equal(new Set(photos).size, workouts.length);
+  assert.equal(new Set(photos).size, photos.length);
   for (const w of workouts) assert.ok(["prenatal", "postnatal"].includes(w.type) || w.items.some((i) => i.exercise === photoOfWorkout(w)), w._id);
   assert.equal(photoOfWorkout({ _id: "x", type: "yoga", items: [{ exercise: "gone" }] }), undefined);
 });
@@ -238,4 +255,40 @@ test("water averages skip empty days and custom amounts keep their millilitres",
 test("a lift keeps its heaviest set per day, in date order", () => {
   const set = (date: string, kg: number) => ({ date, kg });
   assert.deepEqual(bestPerDay([set("2026-01-05", 8), set("2026-01-02", 0), set("2026-01-05", 10), set("2026-01-05", 9)]), [set("2026-01-02", 0), set("2026-01-05", 10)]);
+});
+
+import { mayLose, programGoal, programsFor } from "../src/lib/plan.ts";
+import { suggest } from "../src/lib/personal.ts";
+import { PROGRAM_GOALS } from "../src/lib/types.ts";
+test("every woman gets an open program for her goal that she can do from start to end", () => {
+  for (const goal of ["lose", "maintain", "gain", "flexibility"] as const) for (const level of ["beginner", "intermediate", "advanced"] as const)
+    for (const maternity of ["none", "pregnant", "postpartum"] as const) for (const equipment of [[], ["dumbbells"], ["machines"], ["machines", "treadmill", "stairmaster"]]) {
+      const p = { ...profile, goal, level, maternity, equipment }, [best] = programsFor(p, programs, workouts, false), can = suitable(p, workouts).map((w) => w._id);
+      assert.ok(best && !best.premium && best.goal === programGoal(p) && best.week.every((id) => can.includes(id)), JSON.stringify([goal, level, maternity, equipment]));
+    }
+  for (const p of programs) assert.equal(p.goal === "mother", p.week.some((id) => /natal/.test(id)), p._id);
+  assert.deepEqual(PROGRAM_GOALS.filter((g) => !programs.some((p) => p.goal === g && !p.premium)), []);
+});
+test("losing weight is never suggested to minors, around pregnancy or below a healthy weight", () => {
+  const p = { ...profile, goal: "lose" as const };
+  assert.equal(programGoal(p), "lose");
+  for (const o of [{ age: 16 }, { maternity: "pregnant" as const }, { height: 170, weight: 50 }]) { assert.equal(mayLose({ ...p, ...o }), false); assert.notEqual(programGoal({ ...p, ...o }), "lose"); }
+  assert.equal(suggest({ ...p, maternity: "pregnant" }, false).workout.effort, "gentle");
+  assert.equal(suggest(p, true).workout.effort, "gentle");
+});
+
+import { partsOf } from "../src/lib/parts.ts";
+test("every gym and home strength session has a warm-up, strength and stretching, and the treadmill and stairs only come inside such a session", () => {
+  for (const w of workouts) {
+    const parts = partsOf(w.items), whole = parts && ["warmup", "strength", "cooldown"].every((x) => parts.includes(x as "warmup"));
+    if (["machines", "weights", "home"].includes(w.type)) assert.ok(whole, w._id);
+    if (w.equipment.some((e) => e === "treadmill" || e === "stairmaster")) assert.equal(w.type, "machines", w._id);
+    if (w.type === "yoga" || w.type === "stretching") assert.equal(parts, null, w._id);
+    if (w._id.startsWith("burn-") || w._id.startsWith("tone-")) assert.ok(parts!.includes("cardio"), w._id);
+  }
+});
+test("the weekly gym plan ends sessions with cardio to lose weight and stays with heavy sets to gain", () => {
+  const cardio = (goal: "lose" | "gain") => weeklyPlan({ ...profile, goal, days: 4, equipment: ["machines"] }, workouts).filter((d) => d.workout.type === "machines").map((d) => partsOf(d.workout.items)!.includes("cardio"));
+  assert.deepEqual(cardio("lose"), [true, true, true]);
+  assert.ok(cardio("gain").length >= 2 && !cardio("gain").includes(true));
 });

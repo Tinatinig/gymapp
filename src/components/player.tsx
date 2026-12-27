@@ -5,12 +5,14 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { beep, unlockSound } from "@/lib/beep";
 import { today } from "@/lib/dates";
 import { usePlayerPrefs } from "@/lib/player-prefs";
+import { partsOf } from "@/lib/parts";
 import { continuesProgram, liftsOf, minutesOf, nextLeft, restBetween, stepsOf, workSecs } from "@/lib/session";
 import { update, useStore } from "@/lib/store";
 import type { Exercise, Workout } from "@/lib/types";
 import { useApp } from "./context";
 import { Move } from "./move";
 import { Icon } from "./ui";
+import { amount, HowTo } from "./workout-bits";
 
 /** Time to put the phone down before the first set. */
 const LEAD_SECS = 8;
@@ -63,8 +65,8 @@ function Clock({ secs, auto, held, onEnd, label, reps, prev, next, more, endLabe
           {next}
         </div>
         <div className="flex gap-2 short:flex-1">
-          {more && <button className="btn-glass flex-1 short:hidden" onClick={() => { until.current += 20_000; setLeft(left + 20); }}>+20 {t("sec")}</button>}
-          <button className={`${reps ? "btn min-h-14! bg-white! text-lg text-ink! short:px-3! short:text-sm" : "btn-glass"} flex-1`} onClick={onEnd}>{endLabel}</button>
+          {more && <button className="btn-dark flex-1 short:hidden" onClick={() => { until.current += 20_000; setLeft(left + 20); }}>+20 {t("sec")}</button>}
+          <button className={`${reps ? "btn min-h-14! bg-white! text-lg text-ink! short:px-3! short:text-sm" : "btn-dark"} flex-1`} onClick={onEnd}>{endLabel}</button>
         </div>
       </div>
     </>
@@ -106,7 +108,7 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
   const { t, lang } = useApp();
   const [prefs, setPrefs] = usePlayerPrefs();
   const items = w.items.filter((i) => exercises[i.exercise]);
-  const steps = stepsOf(items, prefs.short);
+  const steps = stepsOf(items, prefs.short), parts = partsOf(items);
   // Before the first set comes a short lead-in, shown like a rest.
   const [idx, setIdx] = useState(-1);
   const [resting, setResting] = useState(true);
@@ -176,7 +178,7 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
   const pad = "px-5 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]";
 
   if (finished) {
-    const lifted = liftsOf(steps, done, (id) => exercises[id].equipment.includes("dumbbells"));
+    const lifted = liftsOf(steps, done, (id) => exercises[id].equipment.some((x) => x === "dumbbells" || x === "machines"));
     const sets = [...done].map((i) => steps[i]);
     return (
       <div className={`${frame} bg-rose`}>
@@ -184,7 +186,7 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
           <div><h1 ref={heading} tabIndex={-1} className="display text-5xl outline-none">{t("workoutDone")}</h1><p className="mt-3 text-lg">{w.title[lang]}. {t("workoutDoneText")}</p></div>
           <dl className="flex flex-wrap gap-x-9 gap-y-4">{[[minutesOf(sets), t("min")], [new Set(sets.map((s) => s.n)).size, t("exercises").toLowerCase()], [sets.length, t("sets")]].map(([v, k]) => <div key={k} className="flex flex-col-reverse"><dt>{k}</dt><dd className="display text-6xl tabular-nums">{v}</dd></div>)}</dl>
           {lifted.length > 0 && <Weights sets={lifted} exercises={exercises} />}
-          <div className="grid gap-2"><Link className="btn min-h-14! bg-white! text-lg text-ink!" href={`/${lang}`}>{t("today")}</Link><Link className="btn-glass" href={`/${lang}/progress`}>{t("seeProgress")}</Link></div>
+          <div className="grid gap-2"><Link className="btn min-h-14! bg-white! text-lg text-ink!" href={`/${lang}`}>{t("today")}</Link><Link className="btn-dark" href={`/${lang}/progress`}>{t("seeProgress")}</Link></div>
         </div>
       </div>
     );
@@ -194,6 +196,9 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
   const view = steps[resting && target >= 0 ? target : Math.max(idx, 0)];
   if (!view) return null;
   const { item, set, n } = view, ex = exercises[item.exercise];
+  // Between two parts on the same treadmill or stairmaster the machine is still moving, so "Rest" would be dangerous advice.
+  const last = steps[idx], moving = resting && last && ["treadmill", "stairmaster"].some((x) => [last, view].every((v) => exercises[v.item.exercise].equipment.includes(x)));
+  const pause = t(idx < 0 ? "getReady" : moving ? "keepMoving" : "rest");
   const upcoming = steps[nextLeft(steps, new Set(done).add(idx), idx)];
   const round = "grid size-12 shrink-0 place-items-center rounded-full hover:bg-white/15";
   const jump = (to: number, key: "prevExercise" | "nextExercise", icon: "previous" | "following") => {
@@ -217,10 +222,10 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
           <div className="-mx-5 aspect-video max-h-[32dvh] min-h-20 landscape:mx-0 landscape:max-h-full"><Move key={ex._id} id={ex._id} images={ex.images} alt={ex.name[lang]} missing={t("noPhoto")} className="aspect-auto! h-full rounded-none! landscape:rounded-3xl!" /></div>
           <div className="flex flex-[1_0_auto] flex-col pt-4 landscape:h-full landscape:min-h-0 landscape:pt-0">
             <div aria-live="polite">
-              <h1 className="display text-3xl wrap-anywhere short:text-xl">{resting ? t(idx < 0 ? "getReady" : "rest") : ex.name[lang]}</h1>
-              <p className="mt-1 text-lg text-white/85 short:mt-0 short:text-base">{resting ? <>{t("nextUp", { name: ex.name[lang] })}, {item.secs ? `${item.secs} ${t("sec")}` : `${item.reps} ${t("reps")}`}</> : t("setOf", { n: set, total: prefs.short ? 1 : item.sets })}</p>
+              <h1 className="display text-3xl wrap-anywhere short:text-xl">{resting ? pause : ex.name[lang]}</h1>
+              <p className="mt-1 text-lg text-white/85 short:mt-0 short:text-base">{resting ? <>{t("nextUp", { name: ex.name[lang] })}, {amount(item, t)}</> : `${parts ? `${t(`part_${parts[n]}`)}. ` : ""}${t("setOf", { n: set, total: prefs.short ? 1 : item.sets })}`}</p>
             </div>
-            {resting ? <Clock key={`r${idx}`} secs={idx < 0 ? LEAD_SECS : restBetween(steps[idx], view)} auto={idx >= 0 || !prefs.own} onEnd={() => advance(target)} label={t(idx < 0 ? "getReady" : "rest")} more endLabel={t("skip")} {...controls} />
+            {resting ? <Clock key={`r${idx}`} secs={idx < 0 ? LEAD_SECS : restBetween(steps[idx], view)} auto={idx >= 0 || !prefs.own} onEnd={() => advance(target)} label={pause} more endLabel={t("skip")} {...controls} />
               : <Clock key={`w${idx}`} secs={workSecs(item)} auto={!browsing && !prefs.own} onEnd={completeSet} label={ex.name[lang]} reps={item.reps ? String(item.reps) : undefined} endLabel={t("doneSet")} {...controls} />}
             <p className="mt-3 min-h-6 truncate text-center text-sm text-white/80 [@media(max-height:700px)]:hidden">{idx < 0 ? t(w.type === "prenatal" || w.type === "postnatal" ? "maternityWarn" : "safety") : !resting && upcoming && upcoming.n !== n && t("nextUp", { name: exercises[upcoming.item.exercise].name[lang] })}</p>
           </div>
@@ -242,10 +247,10 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
                 <li key={k} className="py-3">
                   <div className="flex items-center gap-3">
                     <div className="w-24 shrink-0"><Move id={e._id} images={e.images} alt={e.name[lang]} missing={t("noPhoto")} /></div>
-                    <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3"><span className="min-w-0"><span className={`block font-semibold ${ticked(k) ? "text-muted line-through" : ""}`}>{e.name[lang]}</span><span className="text-sm text-muted">{prefs.short ? 1 : i.sets} × {i.secs ? `${i.secs} ${t("sec")}` : `${i.reps} ${t("reps")}`}{part(k) > 0 && part(k) < 1 && `. ${t("doneOf", { n: Math.round(part(k) * (prefs.short ? 1 : i.sets)), total: i.sets })}`}</span></span>
+                    <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3"><span className="min-w-0"><span className={`block font-semibold ${ticked(k) ? "text-muted line-through" : ""}`}>{e.name[lang]}</span><span className="text-sm text-muted">{prefs.short ? 1 : i.sets} × {amount(i, t)}{part(k) > 0 && part(k) < 1 && `. ${t("doneOf", { n: Math.round(part(k) * (prefs.short ? 1 : i.sets)), total: i.sets })}`}</span></span>
                       <input type="checkbox" className="size-7 shrink-0 accent-sage-deep" checked={ticked(k)} onChange={(v) => tick(k, v.target.checked)} /></label>
                   </div>
-                  <details open={k === n} className="text-sm"><summary className="flex min-h-11 items-center gap-1 font-semibold text-rose">{t("howTo")}<span className="turn"><Icon name="down" size={16} /></span></summary><ol className="list-decimal space-y-1 pl-5">{e.steps[lang].map((s) => <li key={s}>{s}</li>)}</ol></details>
+                  <HowTo {...{ e, t, lang }} open={k === n} />
                 </li>);
             })}
           </ul>

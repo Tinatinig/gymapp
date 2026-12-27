@@ -39,8 +39,8 @@ function WeightChart({ data }: { data: { date: string; kg: number }[] }) {
       {[lo, (lo + hi) / 2, hi].map((v) => { const y = T + ((hi - v) / (hi - lo)) * (H - T - B); return <g key={v}><line x1={L} x2={W - R} y1={y} y2={y} stroke="#e7dfdc" /><text x={L - 8} y={y + 4} textAnchor="end" fontSize="12" fill="#6f6166">{v}</text></g>; })}
       <line x1={cur.x} x2={cur.x} y1={T} y2={H - B} stroke="#cfc3bf" />
       <polygon points={`${pts[0].x},${H - B} ${pts.map((p) => `${p.x},${p.y}`).join(" ")} ${pts.at(-1)!.x},${H - B}`} fill="#f3dfdb" opacity=".55" />
-      <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#a8475c" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={cur.x} cy={cur.y} r="5" fill="#a8475c" stroke="#fff" strokeWidth="2" />
+      <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#9a4548" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={cur.x} cy={cur.y} r="5" fill="#9a4548" stroke="#fff" strokeWidth="2" />
       <text x={Math.min(W - 90, Math.max(L + 60, cur.x))} y="14" textAnchor="middle" fontSize="13" fontWeight="600" fill="#2b2327">{cur.kg} {t("kg")}, {formatDate(cur.date, lang)}</text>
       <text x={L} y={H - 6} fontSize="12" fill="#6f6166">{formatDate(data[0].date, lang)}</text>
       {data.length > 1 && <text x={W - R} y={H - 6} textAnchor="end" fontSize="12" fill="#6f6166">{formatDate(data.at(-1)!.date, lang)}</text>}

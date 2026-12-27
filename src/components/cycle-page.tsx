@@ -15,7 +15,7 @@ import { Choices, Icon, LockPanel, PageHead, Skeleton } from "./ui";
 import { WorkoutCard } from "./workout-bits";
 
 const FOR_PHASE: Record<Phase, WorkoutType[]> = {
-  menstrual: ["stretching", "yoga"], follicular: ["weights", "home", "cardio"], ovulatory: ["cardio", "weights", "home"], luteal: ["pilates", "yoga", "home"],
+  menstrual: ["stretching", "yoga"], follicular: ["weights", "machines", "home", "cardio"], ovulatory: ["cardio", "weights", "machines", "home"], luteal: ["pilates", "yoga", "home"],
 };
 const toggle = (day: string) => update((s) => ({ periodDays: s.periodDays.includes(day) ? s.periodDays.filter((d) => d !== day) : [...s.periodDays, day].sort() }));
 const note = (day: string, patch: Partial<CheckIn>) => update((s) => {

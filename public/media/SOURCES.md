@@ -15,7 +15,7 @@ The photos are free to use under the [Pexels licence](https://www.pexels.com/lic
 - cover-postnatal: https://www.pexels.com/photo/a-woman-working-out-with-her-baby-9472300/ (Loren Castillo)
 - cover-prenatal: https://www.pexels.com/photo/pregnant-woman-exercising-with-a-dog-on-the-mat-7524679/ (Antoni Shkraba)
 - cover-stretching: https://www.pexels.com/photo/unrecognizable-young-woman-warming-up-arms-before-training-4498240/ (kaboompics)
-- cover-welcome: https://www.pexels.com/photo/a-woman-exercising-while-standing-on-a-windowsill-6951676/ (Artem Podrez)
+- hero, hero-woman: https://www.pexels.com/photo/woman-holding-a-dumbbell-8182298/ The plain wall was made wider and taller, and the woman was also cut out so the name can stand behind her.
 - cover-yoga: https://www.pexels.com/photo/a-woman-in-beige-sleeves-stretching-6975236/ (SHVETS production)
 - egg-toast: https://www.pexels.com/photo/fried-egg-on-top-of-a-bread-beside-slices-of-tomato-5693131/ (douglas miller)
 - hummus-carrots: https://www.pexels.com/photo/colorful-vegetable-platter-with-dips-34227782/ (Novkov Visuals)
@@ -27,4 +27,50 @@ The photos are free to use under the [Pexels licence](https://www.pexels.com/lic
 - salmon-vegetables: https://www.pexels.com/photo/salmon-with-beans-and-potatoes-5670958/ (douglas miller)
 - tofu-rice: https://www.pexels.com/photo/vegetable-dish-and-white-rice-on-a-ceramic-plate-9218768/ (Loren Castillo)
 - tuna-potato: https://www.pexels.com/photo/tuna-and-green-beans-with-egg-salad-in-ceramic-bowl-6544260/ (Alesia Kozik)
+- shakshuka: https://www.pexels.com/photo/39833278/
+- sulguni-omelette: https://www.pexels.com/photo/5840304/
+- banana-pancakes: https://www.pexels.com/photo/30892934/
+- egg-muffins: https://www.pexels.com/photo/5639282/
+- cottage-cucumber-toast: https://www.pexels.com/photo/4963498/
+- avocado-egg-toast: https://www.pexels.com/photo/7936680/
+- tofu-scramble: https://www.pexels.com/photo/6327660/
+- peanut-banana-toast: https://www.pexels.com/photo/6659698/
+- chia-pudding: https://www.pexels.com/photo/9022034/
+- buckwheat-apple: https://www.pexels.com/photo/35965631/
+- baked-syrniki: https://www.pexels.com/photo/1321882/
+- baked-oats-pear: https://www.pexels.com/photo/3872352/
+- chakhokhbili: https://www.pexels.com/photo/36715445/
+- chikhirtma: https://www.pexels.com/photo/10692533/
+- kharcho-light: https://www.pexels.com/photo/37505669/
+- chicken-fajita-bowl: https://www.pexels.com/photo/10696501/
+- turkey-meatballs: https://www.pexels.com/photo/12720645/
+- turkey-chili: https://www.pexels.com/photo/7111387/
+- chicken-broccoli-rice: https://www.pexels.com/photo/7111388/
+- chicken-spinach-pasta: https://www.pexels.com/photo/4013340/
+- chicken-matsoni-wrap: https://www.pexels.com/photo/9980749/
+- lemon-chicken-tray: https://www.pexels.com/photo/6210947/
+- beef-broccoli: https://www.pexels.com/photo/31867670/
+- burger-bowl: https://www.pexels.com/photo/34429590/
+- cod-beans: https://www.pexels.com/photo/12653397/
+- salmon-quinoa: https://www.pexels.com/photo/4663250/
+- tuna-pasta: https://www.pexels.com/photo/31637791/
+- chickpea-curry: https://www.pexels.com/photo/9287035/
+- lentil-bolognese: https://www.pexels.com/photo/4349774/
+- burrito-bowl: https://www.pexels.com/photo/6065181/
+- tofu-peanut-noodles: https://www.pexels.com/photo/23645814/
+- buddha-bowl: https://www.pexels.com/photo/17597408/
+- quinoa-chickpea-salad: https://www.pexels.com/photo/38499046/
+- mushroom-buckwheat: https://www.pexels.com/photo/4518701/
+- stuffed-peppers: https://www.pexels.com/photo/31953512/
+- potato-frittata: https://www.pexels.com/photo/5639212/
+- lentil-feta-salad: https://www.pexels.com/photo/36929171/
+- egg-fried-rice: https://www.pexels.com/photo/35071826/
+- badrijani: https://www.pexels.com/photo/9435394/
+- spinach-pkhali: https://www.pexels.com/photo/5898097/
+- eggs-vegetables: https://www.pexels.com/photo/12905087/
+- date-oat-balls: https://www.pexels.com/photo/28354485/
+- matsoni-dip: https://www.pexels.com/photo/9337073/
+- roast-chickpeas: https://www.pexels.com/photo/35369047/
+- edamame-lemon: https://www.pexels.com/photo/11073466/
+- avocado-rice-cakes: https://www.pexels.com/photo/9893133/
 - cover-weights: a still from Side_Lateral_Raise

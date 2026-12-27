@@ -35,7 +35,7 @@ export function MealWeek({ days, portion, recipes, swap, startDay = 0, goal }: {
               <Food id={photoOf(r, meal)} className="aspect-4/3 w-full rounded-2xl" />
               <span><span className="block text-lg leading-snug font-semibold group-hover:text-rose-deep">{r.title[lang]}</span><span className="block text-sm text-muted">{t(meal)}, {r.minutes} {t("min")}, {tens(r.kcal * portion)} {t("kcal")}</span><Conflict of={r} /></span>
             </button>
-            <div className="ml-[9.5rem] *:mt-1! has-[form]:ml-0 has-[form]:*:mt-4! sm:ml-[14rem] sm:has-[form]:ml-0"><DishSwap from={swap} day={day} meal={meal} dish={r.title[lang]} onBusy={setBusy} /></div>
+            <div className="ml-[9.5rem] sm:ml-[14rem]"><DishSwap from={swap} day={day} meal={meal} dish={r.title[lang]} onBusy={setBusy} /></div>
           </li>))}
       </ul>
       <p className="mt-4 text-sm text-muted">{t("photoNote")}</p>

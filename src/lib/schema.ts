@@ -1,8 +1,9 @@
-import { ALLERGENS, DIETS, EQUIPMENT, GOALS, LEVELS, MUSCLES, TYPES, type CollectionName } from "./types.ts";
+import { ALLERGENS, DIETS, EQUIPMENT, GOALS, LEVELS, MUSCLES, PROGRAM_GOALS, TYPES, type CollectionName } from "./types.ts";
 
 type Base = { key: string; label: string; hint?: string };
 export type Field = Base & (
-  | { kind: "text2" | "lines2" | "lines" | "bool" }
+  | { kind: "text2" | "lines" | "bool" }
+  | { kind: "lines2"; optional?: boolean }
   | { kind: "number"; min: number; max: number; step?: number }
   | { kind: "select" | "multi"; options: readonly string[] }
   | { kind: "refs"; from: CollectionName }
@@ -15,13 +16,14 @@ const premium: Field = { key: "premium", label: "Premium (locked)", kind: "bool"
 const num = (key: string, label: string, min: number, max: number, step?: number): Field => ({ key, label, kind: "number", min, max, step });
 
 export const SCHEMA: Record<CollectionName, { label: string; fields: Field[] }> = {
-  exercises: { label: "Exercises", fields: [{ key: "name", label: "Name", kind: "text2" }, { key: "steps", label: "Instructions", kind: "lines2", hint: "One step per line, same number in all languages" }, level,
+  exercises: { label: "Exercises", fields: [{ key: "name", label: "Name", kind: "text2" },
+    { key: "setup", label: "Set up the machine (optional)", kind: "lines2", optional: true, hint: "Only for gym machines. One step per line, same number in all languages" }, { key: "steps", label: "Instructions", kind: "lines2", hint: "One step per line, same number in all languages" }, level,
     { key: "muscles", label: "Muscles", kind: "multi", options: MUSCLES }, { key: "equipment", label: "Equipment", kind: "multi", options: EQUIPMENT },
     { key: "images", label: "Images", kind: "lines", hint: "Up to two, one per line: https://… or /exercises/file.jpg. Two images alternate to show the movement." }] },
   workouts: { label: "Workouts", fields: [title, summary, type, level, { key: "muscles", label: "Focus", kind: "multi", options: MUSCLES }, premium,
     { key: "items", label: "Exercises", kind: "rows", hint: "Fill in either reps or seconds and leave the other at 0", blank: { exercise: "", sets: 3, reps: 10, secs: 0, rest: 30 },
       fields: [{ key: "exercise", label: "Exercise", kind: "ref", from: "exercises" }, num("sets", "Sets", 1, 20), num("reps", "Reps", 0, 200), num("secs", "Seconds", 0, 1800), num("rest", "Rest (sec)", 0, 600)] }] },
-  programs: { label: "Programs", fields: [title, summary, type, level, num("weeks", "Weeks", 1, 52), premium, { key: "week", label: "Workouts each week, in order", kind: "refs", from: "workouts" }] },
+  programs: { label: "Programs", fields: [title, summary, { key: "goal", label: "Goal", kind: "select", options: PROGRAM_GOALS }, type, level, num("weeks", "Weeks", 1, 52), premium, { key: "week", label: "Workouts each week, in order", kind: "refs", from: "workouts" }] },
   recipes: { label: "Recipes", fields: [title, num("kcal", "Calories", 0, 3000), num("protein", "Protein (g)", 0, 300), num("carbs", "Carbs (g)", 0, 500), num("fat", "Fat (g)", 0, 300), num("minutes", "Minutes", 0, 600), diet,
     { key: "allergens", label: "Allergens", kind: "multi", options: ALLERGENS }, { key: "ingredients", label: "Ingredients", kind: "lines2", hint: "One per line" }, { key: "steps", label: "Method", kind: "lines2", hint: "One step per line" }] },
   mealPlans: { label: "Meal plans", fields: [title, summary, { key: "goal", label: "Goal", kind: "select", options: GOALS }, diet, num("portion", "Portion size (1 = as in the recipe)", 0.5, 3, 0.05), premium,
@@ -46,7 +48,7 @@ export function clean(fields: Field[], input: unknown, refs: Refs): { value: Rec
     const fail = (m: string) => errors.push(`${f.label}: ${m}`);
     switch (f.kind) {
       case "text2": { const o = { en: str(pair.en), ka: str(pair.ka), es: str(pair.es) }; if (!o.en || !o.ka || !o.es) fail("fill in all languages"); value[f.key] = o; break; }
-      case "lines2": { const o = { en: lines(pair.en), ka: lines(pair.ka), es: lines(pair.es) }; if (!o.en.length || !o.ka.length || !o.es.length) fail("fill in all languages"); value[f.key] = o; break; }
+      case "lines2": { const o = { en: lines(pair.en), ka: lines(pair.ka), es: lines(pair.es) }; if (f.optional && !o.en.length && !o.ka.length && !o.es.length) break; if (!o.en.length || !o.ka.length || !o.es.length) fail("fill in all languages"); value[f.key] = o; break; }
       case "lines": { const o = lines(v); if (o.some((x) => !/^(https:\/\/|\/(?!\/))/.test(x))) fail("addresses must start with https:// or /"); value[f.key] = o; break; }
       case "bool": value[f.key] = v === true; break;
       case "number": { const n = Number(v); if (v === "" || !Number.isFinite(n) || n < f.min || n > f.max) fail(`must be from ${f.min} to ${f.max}`); value[f.key] = n; break; }

@@ -1,16 +1,15 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-bg: #fdf1ec;
-  --color-bg-top: #f9e1dc;
+  --color-bg: #f8efee;
   --color-card: #ffffff;
   --color-ink: #2b2327;
   --color-muted: #6f6166;
   --color-line: #e7dfdc;
   --color-plum: #2a1a22;
   --color-blush: #f3dfdb;
-  --color-rose: #a8475c;
-  --color-rose-deep: #873447;
+  --color-rose: #9a4548;
+  --color-rose-deep: #773236;
   --color-sage: #dfe7da;
   --color-sage-deep: #4b6648;
   --color-sand: #efe7dd;
@@ -27,14 +26,9 @@
 
 @layer base {
   html { color-scheme: light; scroll-padding-top: 5rem; accent-color: var(--color-rose); scrollbar-color: #cfc3bf transparent; }
-  html { background: var(--color-bg-top); }
+  html { background: var(--color-bg); }
   body { min-height: 100dvh; color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; caret-color: var(--color-rose); }
-  /* The cycle ring from the app, drawn large: one dash per day, one ring per phase. Fixed to the screen, so it stays still while cards scroll. */
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    --rings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800' fill='none' stroke-width='15' stroke-linecap='round'%3E%3Cg stroke-opacity='.17'%3E%3Ccircle cx='400' cy='400' r='385' pathLength='280' stroke-dasharray='5 5' stroke='%23a8475c'/%3E%3Ccircle cx='400' cy='400' r='325' pathLength='280' stroke-dasharray='5 5' stroke='%23b5700f'/%3E%3Ccircle cx='400' cy='400' r='265' pathLength='280' stroke-dasharray='5 5' stroke='%232a9d8f'/%3E%3Ccircle cx='400' cy='400' r='205' pathLength='280' stroke-dasharray='5 5' stroke='%235b6bc0'/%3E%3C/g%3E%3C/svg%3E");
-    background: var(--rings) no-repeat right -12rem top -12rem / 20rem, linear-gradient(var(--color-bg-top), var(--color-bg)); }
-  /* On wide screens the rings stand beside the content, clear of the header text. */
-  @media (min-width: 64rem) { body::before { background: var(--rings) no-repeat right -23rem top calc(50vh - 18rem) / 46rem, var(--rings) no-repeat left -23rem bottom -21rem / 46rem, linear-gradient(var(--color-bg-top), var(--color-bg)); } }
+  p { text-wrap: pretty; }
   ::selection { background: var(--color-rose); color: #fff; }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), summary { cursor: pointer; }
@@ -62,8 +56,8 @@
   .chip[aria-pressed="true"] { background: var(--color-blush); border-color: var(--color-rose); box-shadow: inset 0 0 0 1px var(--color-rose); color: var(--color-rose-deep); font-weight: 600; }
   /* Workout and meal pages are plain white, so the photos carry the colour. */
   .studio::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #fff; }
-  .btn-glass { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .5rem 1rem; background: rgb(255 255 255 / .16); color: #fff; font-weight: 600; text-align: center; transition: background-color .15s; }
-  .btn-glass:hover { background: rgb(255 255 255 / .26); }
+  .btn-dark { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .5rem 1rem; background: #4c3f45; color: #fff; font-weight: 600; text-align: center; transition: background-color .15s; }
+  .btn-dark:hover { background: #61555b; }
   /* A row that runs past the screen edge on phones. */
   .shelf { display: flex; overflow-x: auto; margin-inline: -1rem; padding: .4rem 1rem; scroll-snap-type: x proximity; scroll-padding-inline: 1rem; scrollbar-width: none; }
   .shelf > * { scroll-snap-align: start; }
@@ -84,16 +78,25 @@
   .scroll-row { display: flex; gap: .5rem; overflow-x: auto; margin-inline: -1rem; padding: .25rem 1rem; scrollbar-width: none; }
   .scroll-row > * { flex-shrink: 0; }
   @media (min-width: 48rem) { .scroll-row { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; } }
-  /* Water card: the level glides to each new step while two waves drift across it. */
-  .water-level { transition: transform 1s cubic-bezier(.16, 1, .3, 1); }
-  .wave { animation: wave 4.5s linear infinite; }
-  .wave-back { animation: wave 7s linear infinite reverse; }
-  @keyframes wave { to { transform: translateX(-60px) } }
-  .pour { transform-origin: top; animation: pour .8s ease-in both; }
-  @keyframes pour { 0% { transform: scaleY(0) } 35%, 60% { transform: none; opacity: 1 } 100% { transform: translateY(45%) scaleY(.55); opacity: 0 } }
   .goal-in { animation: goal-in .7s cubic-bezier(.16, 1, .3, 1); }
-  @keyframes goal-in { from { transform: scale(.3); box-shadow: 0 0 0 0 rgb(55 109 134 / .5) } to { box-shadow: 0 0 0 1.5rem rgb(55 109 134 / 0) } }
-  @media (prefers-reduced-motion: reduce) { .wave, .wave-back, .goal-in { animation: none } .pour { display: none } .water-level { transition: none } }
+  @keyframes goal-in { from { transform: scale(.3) } }
+  @media (prefers-reduced-motion: reduce) { .goal-in { animation: none } }
+  /* Welcome photo. The stage keeps the photo's own shape, so the word and the cut-out woman stay in place at any crop. */
+  .hero { position: relative; overflow: hidden; aspect-ratio: 15/14; }
+  .hero-stage { position: absolute; container-type: inline-size; aspect-ratio: 16/9; width: 176%; bottom: 0; left: 50%; transform: translateX(-50%); }
+  .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+  .hero-word { display: grid; justify-items: center; padding-top: 9%; font-size: 20cqi; font-weight: 700; line-height: 1; letter-spacing: -.04em; color: var(--color-rose); mix-blend-mode: multiply; }
+  @media (min-width: 40rem) {
+    .hero { aspect-ratio: 16/9; }
+    .hero-stage { width: 100%; left: 0; transform: none; }
+    .hero-word { font-size: 27cqi; padding-top: 2.5%; }
+  }
+  @media (min-width: 48rem) { .hero { border-radius: 2rem; } }
+  /* The word sinks behind her while the page scrolls. */
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) { .hero-word { animation: sink linear both; animation-timeline: scroll(); animation-range: 0 30rem; } }
+  }
+  @keyframes sink { to { transform: translateY(24%) } }
   .turn { transition: transform .2s cubic-bezier(.16, 1, .3, 1); }
   details[open] > summary .turn { transform: rotate(180deg); }
   /* The welcome ring fills one day at a time. */

@@ -34,7 +34,9 @@ export async function saveAction(collection: string, id: string | null, input: u
   if (errors.length) return { errors };
   const c = await coll(collection);
   if (id) {
-    const r = await c.updateOne({ _id: id }, { $set: value });
+    // An optional field that was emptied is missing from the value and must go from the database too.
+    const gone = SCHEMA[collection].fields.filter((f) => !(f.key in value)).map((f) => [f.key, ""]);
+    const r = await c.updateOne({ _id: id }, { $set: value, ...(gone.length && { $unset: Object.fromEntries(gone) }) });
     if (!r.matchedCount) return { errors: ["This item was deleted in the meantime"] };
   } else {
     const name = ((value.title ?? value.name) as { en: string }).en;

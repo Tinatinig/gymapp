@@ -4,8 +4,8 @@ import { FOOD, photoOfWorkout } from "@/lib/media";
 import type { Workout, WorkoutType } from "@/lib/types";
 
 /** Decorative photo of a woman training. The text beside it always names the workout. */
-export const Cover = ({ name, className = "" }: { name: WorkoutType | "welcome"; className?: string }) => (
-  <img src={`/media/cover/${name}.jpg`} alt="" className={`w-full bg-blush object-cover ${name === "pilates" || name === "postnatal" ? "object-[50%_85%]" : "object-[50%_25%]"} ${className}`} />
+export const Cover = ({ name, className = "" }: { name: WorkoutType; className?: string }) => (
+  <img src={name === "machines" ? "/media/moves/Leg_Press.jpg" : `/media/cover/${name}.jpg`} alt="" className={`w-full bg-blush object-cover ${name === "pilates" || name === "postnatal" ? "object-[50%_85%]" : "object-[50%_25%]"} ${className}`} />
 );
 
 /** Every workout has its own photo, usually one of its exercises. */

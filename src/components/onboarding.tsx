@@ -58,7 +58,7 @@ function Form({ s }: { s: State }) {
         ...(!s.body.length && { body: [{ date, kg: profile.weight }] }),
       };
     });
-    router.push(`/${lang}`);
+    router.push(s.profile ? `/${lang}` : `/${lang}/personal`);
   }
 
   return (

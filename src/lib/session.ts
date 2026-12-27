@@ -19,7 +19,7 @@ export const restBetween = (from: Step, to: Step) => Math.max(from.item.rest, to
 
 export const minutesOf = (steps: Step[]) => estimateMinutes(steps.map((s) => ({ ...s.item, sets: 1 })));
 
-/** Dumbbell exercises she finished sets of, with the number of sets, to note the weight afterwards. */
+/** Dumbbell and machine exercises she finished sets of, with the number of sets, to note the weight afterwards. */
 export function liftsOf(steps: Step[], done: ReadonlySet<number>, uses: (exercise: string) => boolean) {
   const sets = new Map<string, { exercise: string; reps: number; sets: number }>();
   steps.forEach(({ item }, i) => {

@@ -1,131 +1,195 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exercises } from "../src/content/exercises.ts";
-import { recipes } from "../src/content/meals.ts";
+import { mealPlans, recipes } from "../src/content/meals.ts";
 import { workouts } from "../src/content/workouts.ts";
-import { CLIPS } from "../src/lib/media.ts";
-import { buildMeals, buildSwap, buildWorkout, contains, exercisePool, swapKcal, type RawMeals, type RawRecipe } from "../src/lib/personal.ts";
+import { secondsOf } from "../src/lib/duration.ts";
+import { FOOD } from "../src/lib/media.ts";
+import { dayKcal, dishesFor, exercisePool, makeMeals, makeWorkout, minutesFor, swapFor, swapKcal, swapOptions, type Meals } from "../src/lib/personal.ts";
+import { AREAS, EFFORTS, PLACES, PLAN_DAYS, STYLES, type MealChoices, type WorkoutChoices } from "../src/lib/personal-types.ts";
+import { partsOf } from "../src/lib/parts.ts";
 import { calories, type Profile } from "../src/lib/plan.ts";
-import { ALLERGENS } from "../src/lib/types.ts";
+import { ALLERGENS, DIETS, EQUIPMENT, LEVELS, MEALS, type Recipe } from "../src/lib/types.ts";
 
 const profile: Profile = { goal: "maintain", level: "beginner", days: 3, equipment: [], age: 28, height: 165, weight: 65, cycleLength: 28, periodLength: 5, maternity: "none", diet: "any", allergies: [] };
-const poolOf = (o: Partial<Profile> = {}) => exercisePool({ ...profile, ...o }, exercises, workouts);
-const ids = (o: Partial<Profile> = {}) => poolOf(o).map((e) => e._id);
+const GOALS = ["lose", "maintain", "gain", "flexibility"] as const;
+const library = { recipes, plans: mealPlans };
+/** What the live database has until it is seeded again. */
+const before = { recipes: recipes.filter((r) => !r.meals), plans: mealPlans };
 
-test("exercise pool respects videos, level, equipment and maternity", () => {
-  assert.ok(poolOf().every((e) => CLIPS.has(e._id) && e.level === "beginner" && e.equipment.every((x) => x === "mat" || x === "chair")));
+/** Repeatable random numbers (mulberry32). */
+const seeded = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const one = <V,>(list: readonly V[], random: () => number) => list[Math.floor(random() * list.length)];
+const some = (list: string[], share: number, random: () => number) => list.filter(() => random() < share);
+
+test("exercise pool respects level, equipment and maternity", () => {
+  const ids = (o: Partial<Profile> = {}) => exercisePool({ ...profile, ...o }, exercises, workouts).map((e) => e._id);
   assert.ok(ids().includes("Side_Leg_Raises"));
   assert.ok(!ids().includes("Goblet_Squat") && ids({ equipment: ["dumbbells"] }).includes("Goblet_Squat"));
   assert.ok(!ids({ equipment: ["dumbbells"] }).includes("One-Arm_Dumbbell_Row"));
-  for (const [maternity, type] of [["pregnant", "prenatal"], ["postpartum", "postnatal"]] as const) {
-    const allowed = workouts.filter((w) => w.type === type).flatMap((w) => w.items.map((i) => i.exercise));
-    const got = ids({ maternity, level: "advanced", equipment: ["dumbbells", "bench"] });
-    assert.ok(got.length >= 3 && got.every((id) => allowed.includes(id)));
-    assert.ok(!got.includes("Crunches"));
+  assert.ok(!ids({ maternity: "pregnant", level: "advanced", equipment: EQUIPMENT }).includes("Crunches"));
+});
+
+test("every workout keeps her limits, has a sensible order and is as long as she asked", () => {
+  const byId = new Map(exercises.map((e) => [e._id, e]));
+  for (let seed = 0; seed < 4000; seed++) {
+    const r = seeded(seed);
+    const p: Profile = { ...profile, goal: one(GOALS, r), level: one(LEVELS, r), maternity: r() < 0.2 ? one(["pregnant", "postpartum"] as const, r) : "none", equipment: some(EQUIPMENT, 0.4, r) };
+    const wish: WorkoutChoices = { area: one(AREAS, r), minutes: one([15, 25, 40] as const, r), place: one(PLACES, r), effort: one(EFFORTS, r) };
+    const w = makeWorkout(p, wish, exercises, workouts, "id", r), info = `${seed} ${JSON.stringify({ wish, p, items: w?.items, minutes: w?.minutes })}`;
+    assert.ok(w, info);
+    const used = w.items.map((i) => byId.get(i.exercise)!), stage = p.maternity === "pregnant" ? "prenatal" : p.maternity === "postpartum" ? "postnatal" : null;
+    assert.ok(w.items.length >= 4 && w.items.length <= 9 && new Set(w.items.map((i) => i.exercise)).size === w.items.length, info);
+    const gear = ["mat", "chair", ...(wish.place === "gym" ? EQUIPMENT : wish.place === "own" ? p.equipment : [])];
+    for (const e of used) {
+      assert.ok(e.equipment.every((x) => gear.includes(x)), info);
+      assert.ok(LEVELS.indexOf(e.level) <= LEVELS.indexOf(stage || wish.effort === "gentle" ? "beginner" : p.level), info);
+      if (stage) assert.ok(workouts.some((x) => x.type === stage && x.items.some((i) => i.exercise === e._id)), info);
+      if (stage || wish.effort === "gentle") assert.ok(!/Jump|High_Knees|Butt_Kicks|Mountain/.test(e._id), info);
+    }
+    for (const i of w.items) assert.ok(!i.reps !== !i.secs && i.sets >= 1 && i.sets <= 5 && i.rest >= 0 && i.rest <= 120 && i.reps <= 30 && i.secs <= 600, info);
+    assert.equal(w.type === "prenatal" || w.type === "postnatal" ? w.type : null, stage, info);
+    const want = minutesFor(p).includes(wish.minutes) ? wish.minutes : 15;
+    assert.ok(Math.abs(secondsOf(w.items) / 60 - want) <= want * 0.15, info);
+    assert.ok(stage || /Stretch|Pose|Straddle|Knee|Hip_Flexor/.test(w.items.at(-1)!.exercise), info);
+  }
+});
+test("gym plans use the machines and begin on a cardio machine", () => {
+  for (let seed = 0; seed < 50; seed++) for (const area of ["full", "legs", "upper"] as const) {
+    const w = makeWorkout(profile, { area, minutes: 25, place: "gym", effort: "normal" }, exercises, workouts, "id", seeded(seed))!;
+    assert.ok(w.equipment.includes("machines") && w.type === "machines", JSON.stringify(w.items));
+    assert.ok(exercises.find((e) => e._id === w.items[0].exercise)!.equipment.some((x) => x === "treadmill" || x === "stairmaster"));
+  }
+});
+test("the same seed repeats a plan and another seed changes it", () => {
+  const workout = (seed: number) => JSON.stringify(makeWorkout(profile, { area: "legs", minutes: 25, place: "none", effort: "normal" }, exercises, workouts, "id", seeded(seed))!.items);
+  const meals = (seed: number) => JSON.stringify(makeMeals(profile, { days: 3, style: "any", avoid: [] }, library, seeded(seed))!.recipes);
+  for (const make of [workout, meals]) {
+    assert.equal(make(1), make(1));
+    assert.ok(new Set(Array.from({ length: 20 }, (_, i) => make(i))).size > 15);
   }
 });
 
-const item = (exercise: string, o = {}) => ({ exercise, sets: 3, reps: 10, secs: 0, rest: 30, ...o });
-const raw = (items: ReturnType<typeof item>[], type = "pilates") => ({ title: " Core ", summary: "s", type, items });
-test("workout is limited to valid exercises and sane numbers", () => {
-  const w = buildWorkout(raw([item("Goblet_Squat"), item("Nope"), item("Plank", { sets: 99, reps: 0, secs: 900, rest: 999 }), item("Crunches", { sets: -1, reps: 1000, secs: 40, rest: -5 }),
-    item("Bodyweight_Squat", { reps: 1 }), item("Crunches", { sets: 2 }), item("Superman", { reps: 0 })]), profile, poolOf(), "id1")!;
-  assert.deepEqual(w.items, [
-    { exercise: "Plank", sets: 5, rest: 120, reps: 0, secs: 120 }, { exercise: "Crunches", sets: 3, rest: 0, reps: 30, secs: 0 }, { exercise: "Bodyweight_Squat", sets: 3, rest: 30, reps: 4, secs: 0 }]);
-  assert.deepEqual([w._id, w.type, w.level, w.premium, w.title, w.equipment], ["id1", "pilates", "beginner", true, { en: "Core", ka: "Core", es: "Core" }, ["mat"]]);
-  assert.ok(w.minutes > 0 && w.muscles.includes("core"));
-  assert.equal(buildWorkout(raw(ids().slice(0, 14).map((id) => item(id))), profile, poolOf(), "x")!.items.length, 10);
-});
-test("too few exercises give no workout", () => {
-  assert.equal(buildWorkout(raw([item("Plank"), item("Plank"), item("Crunches"), item("Goblet_Squat")]), profile, poolOf(), "x"), null);
-});
-test("workout type always fits the stage", () => {
-  const three = (o: Partial<Profile>, type: string) => buildWorkout(raw(ids(o).slice(0, 3).map((id) => item(id)), type), { ...profile, ...o }, poolOf(o), "x")!.type;
-  assert.equal(three({ maternity: "pregnant" }, "cardio"), "prenatal");
-  assert.equal(three({ maternity: "postpartum" }, "prenatal"), "postnatal");
-  assert.equal(three({}, "prenatal"), "home");
-});
-
-const food = (kcal: number, o: Partial<RawRecipe> = {}): RawRecipe => ({ title: "Food", kcal, protein: 20, carbs: 50, fat: 10, minutes: 10, diet: "vegan", allergens: [], ingredients: ["100 g rice"], steps: ["Cook."], ...o });
-const plan = (snack: Partial<RawRecipe> = {}, k = 1): RawMeals => ({ title: "T", summary: "S", days: [0, 1, 2].map((i) => ({ breakfast: food(450 * k), lunch: food(600 * k), dinner: food(550 * k), snack: food(200 * k, i === 1 ? snack : {}) })) });
-const check = (o: Partial<Profile>, snack: Partial<RawRecipe> = {}, k = 1) => { const r = buildMeals(plan(snack, k), { ...profile, ...o }); return "reason" in r ? r.reason : "ok"; };
-
-test("good meals become days and recipes", () => {
-  const r = buildMeals(plan(), profile);
-  assert.ok(!("reason" in r));
-  assert.equal(Object.keys(r.recipes).length, 12);
-  assert.deepEqual(r.days[0], { breakfast: "d1-breakfast", lunch: "d1-lunch", dinner: "d1-dinner", snack: "d1-snack" });
-  assert.deepEqual(r.recipes["d3-lunch"].ingredients, { en: ["100 g rice"], ka: ["100 g rice"], es: ["100 g rice"] });
-});
-test("meals outside the calorie range or with broken numbers are refused", () => {
-  assert.match(check({}, {}, 0.7), /day 1 has 1260 kcal/);
-  assert.match(check({}, {}, 1.4), /day 1/);
-  // No calorie target, but the lower limit always applies.
-  for (const o of [{ age: 16 }, { maternity: "pregnant" }, { maternity: "postpartum" }] as Partial<Profile>[]) {
-    assert.equal(check(o), "ok");
-    assert.match(check(o, {}, 0.6), /at least 1200/);
+const original = (r: Recipe) => recipes.find((x) => x.title.en === r.title.en)!;
+const titles = (m: Meals, day: number): string[] => MEALS.map((meal) => m.recipes[m.days[day][meal]].title.en);
+const total = (m: Meals, day: number): number => MEALS.reduce((n, meal) => n + m.recipes[m.days[day][meal]].kcal, 0);
+test("no meal plan or changed dish breaks her diet, allergies or calories", () => {
+  let made = 0;
+  for (let seed = 0; seed < 4000; seed++) {
+    const r = seeded(seed), lib = seed % 4 ? library : before;
+    const p: Profile = { ...profile, goal: one(GOALS, r), days: 2 + Math.floor(r() * 5), age: 13 + Math.floor(r() * 60), height: 150 + Math.floor(r() * 35), weight: 42 + Math.floor(r() * 60), maternity: r() < 0.2 ? one(["pregnant", "postpartum"] as const, r) : "none", diet: one(DIETS, r), allergies: some(ALLERGENS, 0.15, r) };
+    const wish: MealChoices = { days: one(PLAN_DAYS, r), style: one(STYLES, r), avoid: some(ALLERGENS, 0.1, r) };
+    const m = makeMeals(p, wish, lib, r), info = `${seed} ${JSON.stringify({ wish, p })}`;
+    if (!m) {
+      const d = dishesFor(p, wish, lib);
+      assert.ok(!d.breakfast.length || !d.snack.length || d.lunch.length < 2, info);
+      continue;
+    }
+    made++;
+    assert.equal(m.days.length, wish.days);
+    for (let i = 0; i < 6; i++) {
+      const day = Math.floor(r() * wish.days), meal = one(MEALS, r), old = m.recipes[m.days[day][meal]], dish = swapFor(p, wish, lib, m, day, meal, `s${i}`, r);
+      if (!dish) continue;
+      assert.notEqual(dish.title.en, old.title.en, info);
+      m.recipes[dish._id] = dish;
+      m.days[day] = { ...m.days[day], [meal]: dish._id };
+    }
+    for (const x of Object.values(m.recipes)) {
+      const o = original(x), scale = x.kcal / o.kcal;
+      assert.ok(![...p.allergies, ...wish.avoid].some((a) => o.allergens.includes(a)), info);
+      assert.ok(DIETS.indexOf(o.diet) >= DIETS.indexOf(p.diet), info);
+      assert.ok(wish.style !== "quick" || o.minutes <= 15, info);
+      assert.ok(scale > 0.74 && scale < 1.76 && Math.abs(x.protein - o.protein * scale) < 1, `${info} ${x.title.en} ${scale}`);
+      assert.ok(FOOD.has(x.photo!), info);
+    }
+    for (let day = 0; day < wish.days; day++) {
+      assert.equal(new Set(titles(m, day)).size, 4, info);
+      const kcal = total(m, day), want = dayKcal(p);
+      // Portions stop at 1.75, so a very high need is met as far as sensible portions allow.
+      assert.ok((kcal > want * 0.8 || want > 2800) && kcal < want * 1.2, `${info} ${kcal} of ${want}`);
+    }
   }
-  assert.match(check({}, { kcal: NaN }), /d2-snack: kcal/);
-  assert.match(check({}, { protein: -5 }), /protein/);
-  assert.match(check({}, { fat: Infinity }), /fat/);
-  assert.match(check({}, { ingredients: [" "] }), /ingredients/);
-  assert.ok("reason" in buildMeals({ ...plan(), days: plan().days.slice(1) }, profile));
+  assert.ok(made > 2400, `${made}`);
 });
-test("allergens and diet are enforced even when the model does not declare them", () => {
-  assert.match(check({ allergies: ["nuts"] }, { allergens: ["nuts"] }), /contains nuts/);
-  assert.match(check({ allergies: ["nuts"] }, { ingredients: ["15 g walnuts"] }), /nuts/);
-  assert.match(check({ allergies: ["dairy"] }, { ingredients: ["200 მლ რძე"] }), /dairy/);
-  assert.match(check({ diet: "vegan" }, { diet: "vegetarian" }), /not vegan/);
-  assert.match(check({ diet: "vegetarian" }, { ingredients: ["100 გ ქათმის ფილე"] }), /meat/);
-  assert.match(check({ diet: "vegan" }, { ingredients: ["1 tsp honey"] }), /honey/);
-  assert.equal(check({ diet: "vegan" }, { ingredients: ["200 ml coconut milk", "1 tbsp peanut butter"] }), "ok");
-  assert.equal(check({}, { diet: "any", ingredients: ["2 eggs", "100 g chicken", "200 ml milk"] }), "ok");
+test("a new plan comes close to her calories, and amounts grow with the numbers", () => {
+  const p: Profile = { ...profile, days: 5 }, m = makeMeals(p, { days: 7, style: "any", avoid: [] }, library, seeded(1))!;
+  for (let day = 0; day < 7; day++) assert.ok(Math.abs(total(m, day) - calories(p)!) < 60);
+  assert.equal(new Set(m.days.flatMap((d) => [d.lunch, d.dinner]).map((id) => m.recipes[id].title.en)).size, 14, "fourteen main meals, all different");
+  const oats = { recipes: recipes.map((r) => (r._id === "oats-berries" ? r : { ...r, meals: r.meals?.filter((x) => x !== "breakfast") })).filter((r) => r._id === "oats-berries" || !["matsoni-bowl", "egg-toast", "chia-oats"].includes(r._id)), plans: mealPlans };
+  const bigger = Object.values(makeMeals({ ...p, weight: 90, goal: "gain" }, { days: 3, style: "any", avoid: [] }, oats, seeded(1))!.recipes).find((r) => r.title.en === original(recipes[0]).title.en)!;
+  assert.ok(bigger.kcal > 500 && parseInt(bigger.ingredients.en[0]) > 65 && parseInt(bigger.ingredients.ka[0]) === parseInt(bigger.ingredients.en[0]));
+});
+test("no calorie text without a target", () => {
+  for (const o of [{ age: 16 }, { maternity: "pregnant" }, { maternity: "postpartum" }] as Partial<Profile>[]) assert.doesNotMatch(makeMeals({ ...profile, ...o }, { days: 3, style: "any", avoid: [] }, library, seeded(1))!.summary.en, /kcal/);
+});
+test("a changed dish brings the day to her calories, in library plans too, and does not repeat soon", () => {
+  const target = calories(profile)!;
+  assert.deepEqual([swapKcal(profile, 500, target - 520), swapKcal(profile, 500, target), swapKcal(profile, 500, 0), swapKcal({ ...profile, maternity: "pregnant" }, 500, 0)], [520, 375, 625, 500]);
+  const { days, portion } = mealPlans[0], plan = { days: structuredClone(days), portion, recipes: Object.fromEntries(recipes.filter((r) => !r.meals).map((r) => [r._id, r])) };
+  const seen = [recipes[0].title.en];
+  for (let i = 0; i < 5; i++) {
+    const dish = swapFor(profile, { style: "any", avoid: [] }, library, plan, 0, "breakfast", `s${i}`, seeded(i))!;
+    assert.ok(!seen.includes(dish.title.en) && dish.kcal * portion > 300 && dish.kcal * portion < 760, `${dish.title.en} ${dish.kcal * portion}`);
+    seen.push(dish.title.en);
+    plan.recipes = { ...plan.recipes, [dish._id]: dish };
+    plan.days[0].breakfast = dish._id;
+  }
+  assert.equal(swapFor({ ...profile, allergies: ALLERGENS, diet: "vegan" }, { style: "quick", avoid: [] }, before, plan, 0, "breakfast", "x", seeded(1)), null);
 });
 
-const yes: Record<string, string[]> = {
-  dairy: ["200 ml de leche", "leche sin lactosa", "queso feta", "mantequilla de cacahuete y leche", "yogur natural", "requesón", "200 ml milk", "lactose-free milk", "goat's cheese", "Butter, free-range eggs", "30 g butter", "peanut butter and milk", "თხის რძე", "50 გ ყველი", "კარაქი", "მაწვნის სოუსი", "ნაღები", "soy milk or cow's milk"],
-  eggs: ["2 huevos", "tortilla francesa", "2 eggs", "1 large free-range egg", "egg noodles", "mayonnaise", "2 კვერცხი", "კვერცხის ცილა"],
-  gluten: ["2 rebanadas de pan", "harina de trigo", "avena", "salsa de soja", "cuscús", "wheat flour", "2 slices of bread", "oats", "soy sauce", "2 ნაჭერი პური", "ხორბლის ფქვილი", "შვრია", "მაკარონი", "almond flour bread", "სოიოს სოუსი"],
-  nuts: ["leche de almendras", "15 g de nueces", "crema de cacahuete", "almond milk", "peanut butter", "pine nuts", "ნიგვზის ფქვილი", "თხილი", "ნუშის რძე", "კაკალი"],
-  fish: ["1 lata de atún", "gambas", "salmón", "1 tin tuna", "swordfish", "shrimp", "ორაგული", "თინუსი", "კალმახი"],
-  soy: ["bebida de soja", "soy sauce", "tofu", "სოიოს რძე", "ტოფუ"],
-  sesame: ["semillas de sésamo", "tahini", "sesame seeds", "სეზამი", "ქუნჯუთი", "ჰუმუსი"],
-  meat: ["pechuga de pollo", "pollo sin piel", "jamón", "carne picada", "chicken breast", "chicken without skin", "ham", "minced beef", "ქათამი კანის გარეშე", "უკანო ბარკალი", "საქონლის ხორცი", "ღორის ფარში", "ძეხვი", "ლორი"],
-  honey: ["1 cdta. de miel", "honey", "1 ჩ/კ თაფლი"],
-};
-const no: Record<string, string[]> = {
-  dairy: ["leche de coco", "bebida de avena", "mantequilla de cacahuete", "queso vegano", "lechuga", "coconut milk", "coconut cream", "soy milk", "unsweetened almond milk", "peanut butter", "butternut squash", "butter beans", "plant-based milk", "vegan cheese", "dairy-free", "creamy beans", "ქოქოსის რძე", "სოიოს რძე", "არაქისის კარაქი", "ყველაფერი ერთად", "ფეტვი", "eggplant"],
-  eggs: ["sin huevo", "1 eggplant", "eggless pasta", "egg-free noodles", "vegan mayonnaise", "ბადრიჯანი", "კვერცხის გარეშე"],
-  gluten: ["trigo sarraceno", "harina de maíz", "pan sin gluten", "pasta de tomate", "fideos de arroz", "pan-fried tofu", "buckwheat", "buckwheat flour", "rice flour", "rice noodles", "gluten-free bread", "bunch of parsley", "toasted seeds", "წიწიბურა", "სიმინდის ფქვილი", "უგლუტენო პური", "ტომატის პასტა", "გოგრის პიურე"],
-  nuts: ["nuez moscada", "coconut", "nutmeg", "butternut squash", "nutritional yeast", "კაკაო", "მუსკატის კაკალი"],
-  fish: ["setas ostra", "cebolla dorada", "oyster mushrooms", "coddled", "კალმახა სოკო"],
-  soy: ["alubias", "beans", "ლობიო"],
-  sesame: ["semillas de girasol", "sunflower seeds", "მზესუმზირის თესლი"],
-  meat: ["huevos de pato", "salchicha vegana", "tomates", "minced garlic", "hamachi greens", "beef tomatoes", "chicken eggs", "vegan sausage", "gooseberries", "meatless", "ქათმის კვერცხი", "ცხვრის ყველი", "ფარშირებული წიწაკა", "ბატატი", "სოიოს ხორცი"],
-  honey: ["melón", "honeydew melon", "sugar"],
-};
-test("food words find real hits and skip lookalikes", () => {
-  for (const [g, list] of Object.entries(yes)) for (const s of list) assert.ok(contains(g, s), `${g} must match "${s}"`);
-  for (const [g, list] of Object.entries(no)) for (const s of list) assert.ok(!contains(g, s), `${g} must not match "${s}"`);
+test("every meal has enough dishes, also with one allergy", () => {
+  const count = (p: Partial<Profile>) => { const d = dishesFor({ ...profile, ...p }, { style: "any", avoid: [] }, library); return MEALS.map((m) => d[m].length); };
+  for (const m of MEALS) {
+    const own = recipes.filter((r) => (r.meals ? r.meals.includes(m) : mealPlans.some((x) => x.days.some((d) => d[m] === r._id))));
+    assert.ok(own.length >= 7 && own.filter((r) => r.diet === "vegan").length >= 3, `${m} ${own.length}`);
+  }
+  for (const diet of DIETS) for (const a of ALLERGENS) assert.ok(count({ diet, allergies: [a] }).every((n) => n >= 2), `${diet} ${a} ${count({ diet, allergies: [a] })}`);
+  for (const r of recipes) assert.ok(Math.abs(r.protein * 4 + r.carbs * 4 + r.fat * 9 - r.kcal) < r.kcal * 0.1, `${r._id}: calories do not match the nutrients`);
 });
-test("food words agree with the labels of our own recipes in every language", () => {
+
+// Words match from their first letter, because Georgian and Spanish add endings. \b does not know Georgian letters.
+const FOODS: Record<string, string> = {
+  dairy: "milk|cheese|matsoni|sulguni|feta|mozzarella|yogur|სულგუნ|ფეტა|leche(?! de coco)|queso|requesón|(?<!ქოქოსის )რძ|ყველ|მაწონ|ხაჭო",
+  eggs: "eggs?(?!\\p{L})|huevo|კვერცხ", gluten: "oats|bread|flour|pasta|noodles|flatbread|harina|fideos|tortilla|ფქვილ|პასტ(?!ერ)|ატრი|ლავაშ|bulgur|soy sauce|crackers|avena|pan(?!\\p{L})|salsa de soja|galletas|შვრი|პურ|ბულგურ|სოიოს სოუს|კრეკერ",
+  nuts: "peanut|cacahuete|არაქის|walnut|almond|nuez|nueces|almendra|ნიგოზ|ნუშ", fish: "cod|bacalao|ვირთევზ|tuna|salmon|trout|atún|salmón|trucha|თინუს|ორაგულ|კალმახ",
+  soy: "edamame|ედამამ|soy|tofu|soja|სოი|ტოფუ", sesame: "თახინ|hummus|tahini|sesame|sésamo|ჰუმუს|სეზამ",
+  meat: "turkey|pavo|ინდაურ|chicken|beef|pollo|ternera|ქათ|ბარკ|საქონლ", honey: "honey|miel|თაფლ",
+};
+test("allergen and diet labels of our recipes agree with their ingredients in every language", () => {
   for (const r of recipes) for (const lang of ["en", "ka", "es"] as const) {
-    const has = (g: string) => r.ingredients[lang].some((line) => contains(g, line));
+    const has = (g: string) => r.ingredients[lang].some((line) => new RegExp(`(?<!\\p{L})(?:${FOODS[g]})`, "iu").test(line.replace("coconut milk", "")));
     for (const a of ALLERGENS) assert.equal(has(a), r.allergens.includes(a), `${r._id} ${lang} ${a}`);
     assert.equal(has("meat") || has("fish"), r.diet === "any", `${r._id} ${lang} meat`);
     assert.equal(has("meat") || has("fish") || has("dairy") || has("eggs") || has("honey"), r.diet !== "vegan", `${r._id} ${lang} vegan`);
   }
 });
-test("a replacement dish brings the day to her calories and keeps her rules", () => {
-  const target = calories(profile)!;
-  assert.equal(swapKcal(profile, 500, target - 520), 520);
-  assert.equal(swapKcal(profile, 500, target), 375);
-  assert.equal(swapKcal(profile, 500, 0), 625);
-  assert.equal(swapKcal({ ...profile, maternity: "pregnant" }, 500, 0), 500);
-  const swap = (o: Partial<RawRecipe>, p: Partial<Profile> = {}) => { const r = buildSwap(food(500, { title: "New", ...o }), { ...profile, ...p }, "id", 500, recipes[0]); return "reason" in r ? r.reason : r.photo ?? "ok"; };
-  assert.equal(swap({ photo: "tofu-rice" }), "tofu-rice");
-  assert.equal(swap({ photo: "nope" }), "ok");
-  assert.match(swap({ kcal: 700 }), /close to 500/);
-  assert.match(swap({ title: recipes[0].title.es }), /same dish/);
-  assert.match(swap({ ingredients: ["200 ml de leche"] }, { allergies: ["dairy"] }), /dairy/);
+
+test("a gym plan to lose weight trains big muscles first and ends with cardio before the stretch", () => {
+  const byId = new Map(exercises.map((e) => [e._id, e]));
+  for (const minutes of [25, 40] as const) for (let seed = 0; seed < 300; seed++) {
+    const w = makeWorkout({ ...profile, goal: "lose" }, { area: "full", minutes, place: "gym", effort: "normal" }, exercises, workouts, "id", seeded(seed))!;
+    const parts = partsOf(w.items)!, info = JSON.stringify(w.items.map((i) => i.exercise));
+    const strength = w.items.filter((_, i) => parts[i] === "strength").map((i) => byId.get(i.exercise)!);
+    assert.deepEqual([...new Set(parts)], ["warmup", "strength", "cardio", "cooldown"], info);
+    assert.ok(strength.length >= 3 && strength[0].muscles.length > 1, info);
+    assert.ok(strength.some((e) => ["legs", "glutes"].includes(e.muscles[0])) && strength.some((e) => ["back", "chest", "shoulders"].includes(e.muscles[0])), info);
+  }
+});
+
+test("she can choose between many safe dishes, and gets the one she picked", () => {
+  const p: Profile = { ...profile, diet: "vegetarian", allergies: ["nuts"] }, wish = { style: "any", avoid: ["soy"] } as const;
+  const plan = makeMeals(p, { days: 3, style: "any", avoid: ["soy"] }, library, seeded(3))!;
+  for (const meal of MEALS) {
+    const now = plan.recipes[plan.days[0][meal]], options = swapOptions(p, { ...wish, avoid: [...wish.avoid] }, library, plan, 0, meal, seeded(4));
+    assert.ok(options.length >= 5, `${meal} ${options.length}`);
+    assert.ok(options.every((o) => o.diet !== "any" && !o.allergens.some((a) => a === "nuts" || a === "soy") && o.title.en !== now.title.en));
+    const pick = options.at(-1)!, got = swapFor(p, { ...wish, avoid: [...wish.avoid] }, library, plan, 0, meal, "new", seeded(9), pick._id)!;
+    assert.deepEqual([got._id, got.title, got.kcal], ["new", pick.title, pick.kcal]);
+  }
+  assert.equal(swapFor(p, { ...wish, avoid: [...wish.avoid] }, library, plan, 0, "lunch", "new", seeded(9), "chicken-rice"), null, "a dish outside her diet is refused");
 });

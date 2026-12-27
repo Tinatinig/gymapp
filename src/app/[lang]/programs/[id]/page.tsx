@@ -13,12 +13,14 @@ export default async function Page({ params }: PageProps<"/[lang]/programs/[id]"
   const { program: p, workouts } = data;
   return (
     <>
-      <PageHead title={p.title[lang]} text={p.summary[lang]} back={`/${lang}/programs`} backLabel={t("programs")} />
+      <PageHead title={p.title[lang]} text={p.summary[lang]} back={`/${lang}/workouts`} backLabel={t("workouts")} />
       <p className="-mt-3 mb-5 font-medium">{p.weeks} {t("weeks")}, {t("perWeek", { n: p.week.length })}, {t(p.level).toLowerCase()}</p>
       {isLocked(p) ? <LockPanel t={t} lang={lang} /> : <>
         <ProgramActions program={{ id: p._id, title: p.title, week: p.week, weeks: p.weeks, done: 0 }} />
+        {["machines", "weights"].includes(p.type) && p.weeks > 2 && <section className="card mt-6" aria-labelledby="progress"><h2 id="progress" className="display text-xl">{t("howProgress")}</h2>
+          <ul className="mt-2 grid gap-2"><li>{t("weekFirst")}</li><li>{t("weekMiddle", { n: p.weeks - 1 })}</li><li>{t("weekLast", { n: p.weeks })}</li></ul></section>}
         <h2 className="display mt-8 mb-4 text-2xl">{t("eachWeek")}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{p.week.map((w, i) => workouts[w] && <WorkoutCard key={i} w={workouts[w]} lang={lang} t={t} note={`${i + 1} / ${p.week.length}`} />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{p.week.map((w, i) => workouts[w] && <WorkoutCard key={i} w={workouts[w]} lang={lang} t={t} note={t("day", { n: i + 1 })} />)}</div>
       </>}
     </>
   );

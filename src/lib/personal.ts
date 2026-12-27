@@ -1,183 +1,209 @@
-import { estimateMinutes } from "./duration.ts";
-import { CLIPS, FOOD } from "./media.ts";
+import { scaled } from "./amounts.ts";
+import { estimateMinutes, secondsOf } from "./duration.ts";
+import { translator, type T } from "./i18n.ts";
+import { CLIPS, photoOf } from "./media.ts";
+import { CARDIO, JUMPS, STRETCH, WARM } from "./parts.ts";
+import type { MealChoices, WorkoutChoices } from "./personal-types.ts";
 import { calories, type Profile } from "./plan.ts";
-import { ALLERGENS, DIETS, EQUIPMENT, LEVELS, MEALS, TYPES, type Exercise, type Meal, type MealDay, type Recipe, type Workout, type WorkoutItem, type WorkoutType } from "./types.ts";
+import { DIETS, EQUIPMENT, LEVELS, MEALS, type Exercise, type L, type Meal, type MealDay, type MealPlan, type Recipe, type Workout, type WorkoutItem, type WorkoutType } from "./types.ts";
 
-export const DAYS = 3;
-export const MIN_KCAL = 1200;
-export type RawWorkout = { title: string; summary: string; type: string; items: WorkoutItem[] };
-export type RawRecipe = {
-  title: string; kcal: number; protein: number; carbs: number; fat: number; minutes: number;
-  diet: string; allergens: string[]; ingredients: string[]; steps: string[]; photo?: string;
-};
-export type RawMeals = { title: string; summary: string; days: Record<Meal, RawRecipe>[] };
-export type Meals = { title: string; summary: string; days: MealDay[]; recipes: Record<string, Recipe>; /** Set when the plan is a copy of a library plan. */ portion?: number };
+/** Returns a number from 0 up to 1, like Math.random. */
+export type Random = () => number;
+export type Meals = { title: L; summary: L; days: MealDay[]; recipes: Record<string, Recipe>; /** Set when the plan is a copy of a library plan. */ portion?: number };
+
+const inAll = (text: (t: T) => string): L => ({ en: text(translator("en")), ka: text(translator("ka")), es: text(translator("es")) });
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const shuffled = <V,>(list: V[], random: Random) => list.map((v) => [random(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 
 /** The only workout type for women who are pregnant or gave birth recently. */
 export const stageType = (p: Profile): WorkoutType | null =>
   p.maternity === "pregnant" ? "prenatal" : p.maternity === "postpartum" ? "postnatal" : null;
-export const typesFor = (p: Profile): WorkoutType[] => {
-  const stage = stageType(p);
-  return stage ? [stage] : TYPES.filter((t) => t !== "prenatal" && t !== "postnatal");
-};
 
-/** Exercises she can do that also have a real video. */
+/** Exercises she can do that also have a clip or a photo. */
 export function exercisePool(p: Profile, exercises: Exercise[], workouts: Workout[]) {
   const stage = stageType(p);
   const allowed = stage && new Set(workouts.filter((w) => w.type === stage).flatMap((w) => w.items.map((i) => i.exercise)));
-  return exercises.filter((e) => CLIPS.has(e._id) && (!allowed || allowed.has(e._id)) && LEVELS.indexOf(e.level) <= LEVELS.indexOf(p.level) &&
+  return exercises.filter((e) => (CLIPS.has(e._id) || e.images.length > 0) && (!allowed || allowed.has(e._id)) && LEVELS.indexOf(e.level) <= LEVELS.indexOf(p.level) &&
     e.equipment.every((x) => x === "mat" || x === "chair" || p.equipment.includes(x)));
 }
 
-const clamp = (n: number, lo: number, hi: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : lo);
-const both = (s: string) => ({ en: s, ka: s, es: s });
+/** These work two areas but only one joint, so they come after the big moves. */
+const SMALL = new Set(["Thigh_Abductor", "Thigh_Adductor"]);
+const isCardioMachine = (e: Exercise) => e.equipment.includes("treadmill") || e.equipment.includes("stairmaster");
+const isLoaded = (e: Exercise) => e.equipment.some((x) => x !== "mat" && x !== "chair");
 
-/** Makes a valid workout from the model's answer, or null when too little of it is usable. */
-export function buildWorkout(raw: RawWorkout, p: Profile, pool: Exercise[], id: string): Workout | null {
-  const map = new Map(pool.map((e) => [e._id, e])), items = new Map<string, WorkoutItem>();
-  for (const i of raw.items) {
-    if (!map.has(i.exercise) || !(i.reps > 0 || i.secs > 0)) continue;
-    const seen = items.get(i.exercise), sets = clamp(i.sets, 1, 5);
-    if (seen) seen.sets = Math.min(5, seen.sets + sets);
-    else if (items.size < 10) items.set(i.exercise, {
-      exercise: i.exercise, sets, rest: clamp(i.rest, 0, 120),
-      ...(i.reps > 0 ? { reps: clamp(i.reps, 4, 30), secs: 0 } : { reps: 0, secs: clamp(i.secs, 15, 120) }),
-    });
-  }
-  const list = [...items.values()], used = list.map((i) => map.get(i.exercise)!);
-  const title = raw.title.trim().slice(0, 100), summary = raw.summary.trim().slice(0, 600);
-  if (list.length < 3 || !title) return null;
-  const types = typesFor(p);
+const REGION: Record<string, string> = { legs: "lower", glutes: "lower", hips: "lower", back: "upper", chest: "upper", shoulders: "upper", arms: "upper", core: "core", fullbody: "whole" };
+const FOCUS: Record<Exclude<WorkoutChoices["area"], "full">, string[]> = {
+  legs: ["legs", "glutes", "hips"], core: ["core"], upper: ["chest", "shoulders", "arms", "back"], back: ["back", "hips"],
+};
+
+/** The workout and meal plan Nami suggests from her answers. She can change every choice. */
+export function suggest(p: Profile, onPeriod: boolean): { workout: WorkoutChoices; meals: MealChoices } {
+  const around = !!stageType(p), gear = p.equipment.filter((e) => e !== "mat" && e !== "chair");
   return {
-    _id: id, title: both(title), summary: both(summary), premium: true, items: list, minutes: estimateMinutes(list),
-    type: types.find((t) => t === raw.type) ?? (stageType(p) || "home"),
-    level: LEVELS[Math.max(...used.map((e) => LEVELS.indexOf(e.level)))],
-    equipment: EQUIPMENT.filter((x) => used.some((e) => e.equipment.includes(x))),
-    muscles: [...new Set(used.flatMap((e) => e.muscles))],
+    workout: { area: p.goal === "flexibility" ? "back" : "full", minutes: around ? 15 : p.level === "beginner" ? 25 : 40, place: gear.includes("machines") ? "gym" : gear.length ? "own" : "none", effort: around || onPeriod ? "gentle" : "normal" },
+    meals: { days: 7, style: p.goal === "lose" || p.goal === "gain" ? "protein" : "any", avoid: [] },
   };
 }
 
-// Words match from their first letter, because Georgian and Spanish add endings. \b does not know Georgian letters.
-const words = (s: string) => new RegExp(`(?<!\\p{L})(?:${s})`, "iu");
-const phrases = (s: string) => new RegExp(`(?<!\\p{L})(?:${s})\\p{L}*`, "giu");
-const NEGATED = /(?<!\p{L})(?:(?:without|no|free of)\s+\p{L}+|\p{L}+[\s-]free(?!\p{L}|[\s-]range)|\p{L}+\s+გარეშე|sin\s+\p{L}+)/giu;
-const GLUTEN_FREE = /gluten[\s-]free|sin gluten|უგლუტენ|გლუტენის გარეშე/iu;
-const VEGAN = "\\p{L}+\\s+(?:vegan[oa]s?|vegetarian[oa]s?|vegetal)(?!\\p{L})|(?:vegan|vegetarian|veggie|plant[\\s-]based|plant)[\\s-]+\\p{L}+|(?:ვეგანურ|მცენარეულ)\\p{L}*\\s+\\p{L}+";
+/** How long a workout can be. Around birth it stays short, because few exercises are allowed. */
+export const minutesFor = (p: Profile): WorkoutChoices["minutes"][] => (stageType(p) ? [15] : [15, 25, 40]);
 
-/** `safe` phrases contain a listed word but mean something else, so they are removed first. */
-const FOOD_WORDS: Record<string, { hit: RegExp; safe?: RegExp }> = {
-  dairy: {
-    hit: words("milk|buttermilk|cheese|butter|yogh?urt|cream(?!y)|matsoni|kefir|whey|ghee|casein|curd|feta|mozzarella|parmesan|ricotta|mascarpone|halloumi|cheddar|gouda|paneer|sulguni|skyr|labneh|quark|custard|khachapuri|" +
-      "leche|ques[oa]|mantequilla|yogur|nata(?!\\p{L})|crema(?!\\p{L})|requesón|cuajada|suero de leche|kéfir|" +
-      "რძ|ყველ(?!ა)|კარაქ|მაწონ|მაწვნ|ხაჭო|არაჟან|იოგურტ|ნაღებ|კეფირ|სულგუნ|ნადუღ|ფეტა|მოცარელ|პარმეზან|რიკოტ|შრატ|ერბო|ხაჭაპურ|პანირ(?!ებ)"),
-    safe: phrases("(?:coconut|soya?|almond|oat|rice|cashew|hazelnut|walnut|hemp|pea|nut)[\\s-]+(?:milk|cream|yogh?urt|cheese|kefir)|(?:\\p{L}*nut|almond|cashew|pistachio|cocoa|shea|seed|sunflower|sesame|apple)[\\s-]+butter|butternut|butter[\\s-]?(?:bean|head)|cream of tartar|bean curd|" +
-      "(?:leche|crema|nata|yogur|queso|mantequilla|kéfir)\\p{L}*\\s+de\\s+(?:coco|soja|soya|almendra|avena|arroz|anacardo|avellana|nuez|nueces|cacahuete|cacahuate|maní|cacao|sésamo|tofu|guisante)|" +
-      `(?:ქოქოს|სოი|ნუშ|შვრი|ბრინჯ|თხილ|მიწისთხილ|არაქის|კეშიუ|კაკაო|ნიგვზ|სეზამ)\\p{L}*\\s+(?:რძ|კარაქ|ნაღებ|იოგურტ|ყველ|მაწონ)|${VEGAN}`),
-  },
-  eggs: {
-    hit: words("eggs?(?!\\p{L})|huev|merengue|alioli|tortilla (?:francesa|española|de patata)|mayo|meringue|omelet|aioli|კვერცხ|მაიონეზ|ომლეტ|ბეზე"),
-    safe: phrases(`(?:flax|chia)(?:seed)?[\\s-]+egg|${VEGAN}`),
-  },
-  gluten: {
-    hit: words("wheat|flour|bread|pasta|spaghetti|macaroni|lasagn|noodle|bulgur|couscous|barley|rye(?!\\p{L})|oat|semolina|spelt|seitan|cracker|lavash|tortilla|pita(?!\\p{L})|baguette|buns?(?!\\p{L})|toast(?!ed)|panko|malt|beer|granola|muesli|filo|phyllo|pastry|croissant|biscuit|cakes?(?!\\p{L})|dough|soya? sauce|" +
-      "trigo|harina|pan(?![\\p{L}-])|panes(?!\\p{L})|panecillo|macarr|espagueti|fideo|lasaña|avena|cebada|centeno|sémola|cuscús|espelta|seitán|galleta|tostada|cerveza|bizcocho|pastel|hojaldre|empanad|masa (?:de (?:pizza|pan|hojaldre)|quebrada|filo|brisa)|salsa de soja|salsa de soya|" +
-      "ხორბ|ფქვილ|პურ|შოთ|მაკარონ|სპაგეტ|პასტა|ბულგურ|კუსკუს|ქერ(?:ი|ის|ით)(?!\\p{L})|ჭვავ|შვრი|მანან|ლავაშ|ტორტილ|პიტა|სეიტან|ორცხობილ|ნამცხვ|ბისკვიტ|კრეკერ|ტოსტ|ვერმიშელ|ლაფშ|ნუდლ|ხინკალ|ცომ|საპანირ|გრანოლ|მიუსლ|სოი\\p{L}*\\s+სოუს"),
-    safe: phrases("trigo sarraceno|(?:harina|pasta|fideos?|galletas?|tortitas?|tortillas?|espaguetis?|macarrones)\\s+de\\s+(?:trigo sarraceno|arroz|maíz|almendra|coco|garbanzo|patata|tapioca|lenteja|tomate|sésamo|dátil|cacahuete|cacao)|" +
-      "(?:buckwheat|rice|corn|almond|coconut|chickpea|potato|tapioca|lentil)[\\s-]+(?:flour|bread|noodle|pasta|spaghetti|tortilla|cracker|cake)|" +
-      "(?:წიწიბურ|ბრინჯ|სიმინდ|ნუშ|ქოქოს|მუხუდო|კარტოფილ|ოსპ)\\p{L}*\\s+(?:ფქვილ|პურ|ნუდლ|ლაფშ|ვერმიშელ|მაკარონ|პასტა|ტორტილ|კრეკერ)|(?:ტომატ|პომიდვრ|პომიდორ|სეზამ|ნიორ|ნივრ|ნუშ|თხილ|არაქის)\\p{L}*\\s+პასტა"),
-  },
-  nuts: {
-    hit: words("nuts?(?!\\p{L})|walnut|almond|cashew|hazelnut|pistachio|pecan|macadamia|peanut|praline|marzipan|nutella|nuez|nueces|almendra|anacardo|avellana|pistacho|pacana|cacahuete|cacahuate|maní(?!\\p{L})|piñon|piñón|frutos secos|mazapán|turrón|ნიგოზ|ნიგვზ|თხილ|მიწისთხილ|ნუშ|კეშიუ|ფისტ|არაქის|პეკან|მაკადამ|კაკ(?:ალ|ლ)|ნუტელ|ჩურჩხელ|ბაჟე|მარციპან"),
-    safe: phrases("nuez moscada|(?:მუსკატ|ქოქოს)\\p{L}*\\s+კაკ"),
-  },
-  fish: {
-    hit: words("\\p{L}*fish|salmon|tuna|trout|cod(?!\\p{L})|anchov|sardine|herring|mackerel|shrimp|prawn|seafood|squid|calamari|octopus|crab(?!\\p{L}*apple)|lobster|mussel|oyster|clam|caviar|roe(?!\\p{L})|sea ?bass|hake|carp(?!\\p{L})|sturgeon|halibut|tilapia|pollock|surimi|dashi|worcester|" +
-      "pescado|salmón|atún|trucha|bacalao|anchoa|boquer|arenque|caballa|merluza|lubina|dorada (?:fresca|entera|limpia)|(?:filetes?|lomos?) de dorada|bonito(?!\\p{L})|gamba|camar[oó]n|langostino|langosta|marisco|calamar|pulpo|sepia(?!\\p{L})|cangrejo|mejill|almeja|ostra|" +
-      "თევზ|ვირთევზ|ორაგულ|თინუს|კალმახ|ხამს|სარდინ|ქაშაყ|სკუმბრ|კრევეტ|ზღვის პროდუქტ|ხიზილალ|კალმარ|კიბო|მიდიებ|ზუთხ|ლოქო|კობრ|ხეკ|სიბას|დორადო|ანჩოუს"),
-    safe: phrases(`oyster mushroom|setas? (?:de )?ostra|კალმახა\\p{L}*\\s+სოკო|${VEGAN}`),
-  },
-  soy: { hit: words("soy|soja|tofu|edamame|tempeh|miso(?!\\p{L})|tamari|teriyaki|სოი|ტოფუ|ედამამ|ტემპე|მისო|ტერიაკ") },
-  sesame: { hit: words("sesame|sésamo|ajonjolí|tahin|halva|hummus|houmous|სეზამ|სესამ|ქუნჯუთ|თახინ|ტახინ|ჰუმუს|ხუმუს|ჰალვ|ხალვ") },
-  meat: {
-    hit: words("meat(?!less)|chicken|beef|pork|lamb|mutton|turkey|veal|duck|goose(?!b)|ham(?!\\p{L})|bacon|sausage|salami|prosciutto|chorizo|pepperoni|steak|mince(?!d)|liver|rabbit|lard(?!\\p{L})|gelatin|bone broth|" +
-      "carne|pollo(?!ck)|pechuga|contramuslo|ternera|vacuno|res(?!\\p{L})|buey|cerdo|cordero|pavo(?!\\p{L})|pato(?!\\p{L})|jamón|tocino|panceta|salchich|embutido|mortadela|morcilla|bistec|filete ruso|solomillo|chuleta|albóndiga|hígado|conejo|caldo de hueso|" +
-      "ხორც|ქათ(?:ამ|მ)|საქონლ|ხბო|ღორ|ცხვრ|ბატკ|ინდაურ|იხვ|ლორ|ბეკონ|ძეხვ|სოსის|სალიამ|ღვიძლ|კუპატ|ქაბაბ|ბასტურმ|ბარკ(?:ალ|ლ)|კურდღ|ფარშ(?!ირ)|ჟელატინ"),
-    safe: phrases(`(?:chicken|duck|goose) egg|beef(?:steak)? tomato|lamb['’]?s lettuce|cauliflower steak|huevos?\\s+de\\s+(?:pato|gallina|pavo)|carne\\s+de\\s+(?:soja|soya|membrillo)|ქათმის\\s+კვერცხ|ცხვრის\\s+(?:ყველ|რძ|მაწ)|სოი\\p{L}*\\s+ხორც|${VEGAN}`),
-  },
-  honey: { hit: words("honey(?!dew)|miel(?!\\p{L})|თაფლ") },
-};
+type Part = "warm" | "main" | "cardio" | "stretch";
+/** Picks exercises and doses from her answers and choices, or null when too few exercises fit. */
+export function makeWorkout(profile: Profile, wish: WorkoutChoices, exercises: Exercise[], workouts: Workout[], _id: string, random: Random): Workout | null {
+  const stage = stageType(profile), rank = (e: Exercise) => LEVELS.indexOf(e.level);
+  const { area, effort, minutes, place }: WorkoutChoices = stage ? { ...wish, area: "full", effort: "gentle", minutes: minutesFor(profile).includes(wish.minutes) ? wish.minutes : 15 } : wish;
+  const p = { ...profile, equipment: place === "gym" ? EQUIPMENT : place === "none" ? [] : profile.equipment };
+  const pool = shuffled(exercisePool(p, exercises, workouts).filter((e) => effort !== "gentle" || (rank(e) === 0 && !JUMPS.has(e._id))), random);
 
-/** True when one ingredient line plainly contains a food from the group. A safety net; the model declares allergens itself. */
-export function contains(group: string, line: string) {
-  if (group === "gluten" && GLUTEN_FREE.test(line)) return false;
-  const { hit, safe } = FOOD_WORDS[group];
-  const rest = line.replace(NEGATED, " ");
-  return hit.test(safe ? rest.replace(safe, " ") : rest);
-}
+  const chosen: { e: Exercise; part: Part }[] = [];
+  const left = () => pool.filter((e) => !chosen.some((c) => c.e === e));
+  /** Lower is closer to the body area. */
+  const off = (e: Exercise) => area === "full" ? 0 : FOCUS[area].includes(e.muscles[0]) ? 0 : e.muscles.some((m) => FOCUS[area].includes(m)) ? 1 : e.muscles[0] === "fullbody" ? 2 : 3;
+  const take = (part: Part, n: number, fits: (e: Exercise) => boolean, score: (e: Exercise) => number) => {
+    for (; n > 0; n--) {
+      const best = left().filter(fits).map((e) => [score(e) + random(), e] as const).sort((a, b) => a[0] - b[0])[0];
+      if (!best) break;
+      chosen.push({ e: best[1], part });
+    }
+    return n;
+  };
+  const group = (e: Exercise) => (area === "full" ? REGION[e.muscles[0]] : e.muscles[0]);
+  const again = (e: Exercise) => chosen.filter((c) => c.part === "main" && group(c.e) === group(e)).length;
+  const isMain = (e: Exercise) => !WARM.has(e._id) && !STRETCH.has(e._id) && !isCardioMachine(e);
+  const big = (e: Exercise) => (e.muscles[0] === "core" ? 2 : e.muscles.length > 1 && !SMALL.has(e._id) ? 0 : 1);
+  const mainScore = (e: Exercise) => off(e) * 100 + again(e) * 12 + (isLoaded(e) || place === "none" ? 0 : 5) + (place === "gym" && !e.equipment.includes("machines") ? 3 : 0) +
+    (effort === "hard" ? (LEVELS.indexOf(p.level) - rank(e)) * 3 : 0) - (p.goal === "lose" && e.muscles[0] === "fullbody" ? 6 : 0) + (place === "gym" ? big(e) * 5 : 0) + random() * 8;
 
-const RANGES = { kcal: [20, 2000], protein: [0, 200], carbs: [0, 400], fat: [0, 200], minutes: [0, 240] } as const;
-const lines = (a: string[]) => a.map((s) => s.trim().slice(0, 400)).filter(Boolean).slice(0, 25);
+  let mains = { 15: 3, 25: 4, 40: 6 }[minutes], stretches = minutes === 15 ? 1 : 2;
+  if (p.goal === "flexibility" && area !== "back") { mains--; stretches++; }
+  // Like a trainer: strength first, then a few minutes on the treadmill or stairs. Not when she wants to gain weight.
+  const finish = minutes > 15 && (p.goal === "lose" || p.goal === "maintain") && area !== "back" && pool.filter(isCardioMachine).length > 1;
+  if (finish && minutes === 40) mains--;
+  take("warm", 1, (e) => isCardioMachine(e) || WARM.has(e._id), (e) => (e._id === "Treadmill_Incline_Walk" ? 3 : isCardioMachine(e) ? rank(e) * 10 : 5));
+  if (area === "back") {
+    const strength = effort === "gentle" ? 0 : 1;
+    stretches += mains - strength + take("main", strength, (e) => isMain(e) && off(e) === 0, mainScore);
+  } else stretches += take("main", mains, (e) => isMain(e) && !(finish && CARDIO.has(e._id)), mainScore);
+  if (finish) take("cardio", 1, isCardioMachine, (e) => (e._id === "Treadmill_Walk" ? 2 : 0));
+  // The last stretches are done on the floor when possible.
+  take("stretch", stretches, (e) => STRETCH.has(e._id) || (!!stage && WARM.has(e._id)), (e) => off(e) * 2 + (e.equipment.includes("mat") ? 0 : 1) + random() * 3);
+  if (chosen.length < 4) return null;
 
-/** The daily range a plan must stay in. Without a target only the lower limit applies. */
-export function kcalRange(p: Profile): [number, number] {
-  const target = calories(p);
-  return target ? [Math.max(MIN_KCAL, Math.ceil(target * 0.8)), Math.floor(target * 1.2)] : [MIN_KCAL, Infinity];
-}
+  const order = { warm: 0, main: 1, cardio: 2, stretch: 3 };
+  chosen.sort((a, b) => order[a.part] - order[b.part] || (a.part === "main" ? big(a.e) - big(b.e) : a.part === "stretch" ? a.e.equipment.length - b.e.equipment.length : 0));
 
-/** Checks one dish against her diet and allergies. */
-function buildRecipe(r: RawRecipe, p: Profile, _id: string): Recipe | { reason: string } {
-  const avoid = [...p.allergies, ...(p.diet === "any" ? [] : ["meat", "fish"]), ...(p.diet === "vegan" ? ["dairy", "eggs", "honey"] : [])];
-  const name = r.title.trim().slice(0, 120), ingredients = lines(r.ingredients), steps = lines(r.steps);
-  if (!name || !ingredients.length || !steps.length) return { reason: `${_id} needs a title, ingredients and steps` };
-  for (const [k, [lo, hi]] of Object.entries(RANGES)) {
-    const n = r[k as keyof typeof RANGES];
-    if (!(Number.isFinite(n) && n >= lo && n <= hi)) return { reason: `${_id}: ${k} must be from ${lo} to ${hi}` };
+  const strength = { gentle: 0.8, normal: 1, hard: 1.2 }[effort];
+  const dose = ({ e, part }: (typeof chosen)[number]) => {
+    // The library shows how each exercise is usually done, for example 24 reps when both sides are counted.
+    const usual = workouts.flatMap((w) => w.items.filter((i) => i.exercise === e._id)).sort((a, b) => a.reps - b.reps || a.secs - b.secs);
+    const reps = usual.filter((i) => i.reps), typical = (reps.length ? reps : usual)[Math.floor((reps.length || usual.length) / 2)];
+    const item = (o: Partial<WorkoutItem>): WorkoutItem => ({ exercise: e._id, sets: 1, reps: 0, secs: 0, rest: 10, ...o });
+    if (part === "warm" && isCardioMachine(e)) return { max: 1, first: 9, item: item({ secs: minutes * 12, rest: 30 }) };
+    if (part === "cardio") return { max: 5, first: 0.5, item: item({ sets: 2, secs: rank(e) ? 60 : 90, rest: 60 }) };
+    if (part !== "main") return { max: minutes === 40 ? 4 : 3, first: part === "warm" ? 1.4 : 1.5, item: item({ secs: clamp(typical?.secs || 45, 30, 75) }) };
+    const rest = clamp((isLoaded(e) ? 60 : 30) + { gentle: 15, normal: 0, hard: -10 }[effort] + (p.goal === "gain" ? 15 : p.goal === "lose" ? -10 : 0), 15, 90);
+    const timed = typical ? !typical.reps : e.muscles[0] === "fullbody" || JUMPS.has(e._id);
+    const goal = p.goal === "gain" ? 0.85 : p.goal === "lose" ? 1.15 : 1;
+    return { max: effort === "hard" || minutes === 40 ? 5 : 4, first: 0, item: item({ sets: 2, rest, ...(timed ? { secs: clamp(Math.round(((typical?.secs ?? 30) * strength) / 5) * 5, 15, 60) } : { reps: clamp(Math.round(((typical?.reps ?? 12) * strength * goal) / 2) * 2, 6, 30) }) }) };
+  };
+  const doses = chosen.map(dose), length = minutes * 60, total = () => secondsOf(doses.map((d) => d.item));
+  while (total() > length * 1.1 && doses.length > 4 && doses.filter((d) => !d.first).length > 1) doses.splice(doses.findLastIndex((d) => !d.first), 1);
+  // Sets are added one by one, first to the main exercises, while that brings the length closer to the wish.
+  for (;;) {
+    const gap = length - total();
+    const next = doses.filter((d) => d.item.sets < d.max && (d.item.secs || d.item.reps * 4) + d.item.rest < gap * 2).sort((a, b) => a.item.sets + a.first - b.item.sets - b.first)[0];
+    if (!next) break;
+    next.item.sets++;
   }
-  const diet = DIETS.find((d) => d === r.diet), declared = r.allergens.find((a) => p.allergies.includes(a));
-  if (!diet || DIETS.indexOf(diet) < DIETS.indexOf(p.diet)) return { reason: `${_id} is not ${p.diet}` };
-  if (declared) return { reason: `${_id} contains ${declared}` };
-  for (const line of ingredients) {
-    const bad = avoid.find((g) => contains(g, line));
-    if (bad) return { reason: `${_id}: the ingredient "${line}" looks like ${bad}` };
-  }
-  const [kcal, protein, carbs, fat, minutes] = [r.kcal, r.protein, r.carbs, r.fat, r.minutes].map(Math.round);
+
+  const items = doses.map((d) => d.item), used = items.map((i) => pool.find((e) => e._id === i.exercise)!), real = estimateMinutes(items);
+  const has = (...gear: string[]) => used.some((e) => e.equipment.some((x) => gear.includes(x)));
+  const main = chosen.filter((c) => c.part === "main" && used.includes(c.e)).map((c) => c.e.muscles[0]);
   return {
-    _id, title: both(name), kcal, protein, carbs, fat, minutes, diet, allergens: ALLERGENS.filter((a) => r.allergens.includes(a)),
-    ingredients: { en: ingredients, ka: ingredients, es: ingredients }, steps: { en: steps, ka: steps, es: steps }, ...(r.photo && FOOD.has(r.photo) && { photo: r.photo }),
+    _id, items, premium: true, minutes: real,
+    title: inAll((t) => `${t(stage ? "pGentleTitle" : `pa_${area}`)}, ${real} ${t("min")}`),
+    summary: inAll((t) => stage ? t("pStageText") : `${t(`pi_${effort}_text`)} ${t(`pl_${place}_text`)}`),
+    type: stage ?? (area === "back" ? "stretching" : has("machines", "treadmill", "stairmaster") ? "machines" : has("dumbbells", "bench") ? "weights" : "home"),
+    level: LEVELS[Math.max(...used.map(rank))], equipment: EQUIPMENT.filter((x) => has(x)),
+    muscles: [...new Set(main.length && area !== "back" ? main : used.map((e) => e.muscles[0]))],
+  };
+}
+
+/** What a day of normal full meals has when a personal calorie target would not be right. */
+const FULL_DAY = 2100;
+export const QUICK_MINUTES = 15;
+export const dayKcal = (p: Profile) => calories(p) ?? FULL_DAY;
+const portionFor = (kcal: number, base: number) => clamp(Math.round((kcal / base) * 20) / 20, 0.75, 1.75);
+
+/** The dish with its numbers and ingredient amounts worked out for a bigger or smaller portion. */
+function resize(r: Recipe, portion: number, meal: Meal, _id: string): Recipe {
+  const n = (v: number) => Math.round(v * portion), lines = (l: string[]) => l.map((x) => scaled(x, portion));
+  return { ...r, _id, photo: photoOf(r, meal), kcal: n(r.kcal), protein: n(r.protein), carbs: n(r.carbs), fat: n(r.fat), ingredients: { en: lines(r.ingredients.en), ka: lines(r.ingredients.ka), es: lines(r.ingredients.es) } };
+}
+
+type Library = { recipes: Recipe[]; plans: Pick<MealPlan, "days">[] };
+/** Dishes for each meal that respect her diet, allergies and choices. Lunch and dinner share their dishes. */
+export function dishesFor(p: Profile, { style, avoid }: Pick<MealChoices, "style" | "avoid">, { recipes, plans }: Library): Record<Meal, Recipe[]> {
+  const no = [...p.allergies, ...avoid];
+  const fit = recipes.filter((r) => DIETS.indexOf(r.diet) >= DIETS.indexOf(p.diet) && !r.allergens.some((a) => no.includes(a)) && (style !== "quick" || r.minutes <= QUICK_MINUTES));
+  const suits = (r: Recipe, meals: Meal[]) => meals.some((m) => (r.meals?.length ? r.meals.includes(m) : plans.some((x) => x.days.some((d) => d[m] === r._id))));
+  const of = (...meals: Meal[]) => {
+    const list = fit.filter((r) => suits(r, meals));
+    return style === "protein" ? list.sort((a, b) => b.protein / b.kcal - a.protein / a.kcal).slice(0, Math.max(3, Math.ceil(list.length / 2))) : list;
+  };
+  const mains = of("lunch", "dinner");
+  return { breakfast: of("breakfast"), lunch: mains, dinner: mains, snack: of("snack") };
+}
+
+/** A plan with a portion for each day that comes near her calories, or null when too few dishes fit. */
+export function makeMeals(p: Profile, wish: MealChoices, library: Library, random: Random): Meals | null {
+  const dishes = dishesFor(p, wish, library), recipes: Record<string, Recipe> = {}, used: string[] = [];
+  if (!dishes.breakfast.length || !dishes.snack.length || dishes.lunch.length < 2) return null;
+  const days = Array.from({ length: wish.days }, (_, i) => {
+    const day = {} as Record<Meal, Recipe>;
+    for (const meal of MEALS) {
+      const times = (r: Recipe) => used.filter((id) => id === r._id).length;
+      const alike = (r: Recipe) => +Object.values(day).some((x) => photoOf(x, meal) === photoOf(r, meal));
+      // The least used dish comes first, then one that looks different from the rest of the day, then the one she had longest ago.
+      day[meal] = shuffled(dishes[meal].filter((r) => !Object.values(day).includes(r)), random).sort((a, b) => times(a) - times(b) || alike(a) - alike(b) || used.lastIndexOf(a._id) - used.lastIndexOf(b._id))[0];
+      used.push(day[meal]._id);
+    }
+    const portion = portionFor(dayKcal(p), MEALS.reduce((n, m) => n + day[m].kcal, 0));
+    return Object.fromEntries(MEALS.map((meal) => {
+      const id = `d${i + 1}-${meal}`;
+      recipes[id] = resize(day[meal], portion, meal, id);
+      return [meal, id];
+    })) as MealDay;
+  });
+  const average = Math.round(Object.values(recipes).reduce((n, r) => n + r.kcal, 0) / days.length / 50) * 50;
+  return {
+    days, recipes, title: inAll((t) => t(`ps_${wish.style}_title`, { n: wish.days })),
+    summary: inAll((t) => (calories(p) ? t("pMealsText", { n: average }) : t("pMealsFull"))),
   };
 }
 
 /** Calories for a replacement dish: what brings the day to her own target, without making one meal oddly small or large. */
 export function swapKcal(p: Profile, old: number, restOfDay: number) {
   const target = calories(p);
-  return Math.round(target ? Math.min(old * 1.25, Math.max(old * 0.75, target - restOfDay)) : old);
+  return Math.round(target ? clamp(target - restOfDay, old * 0.75, old * 1.25) : old);
 }
-export function buildSwap(raw: RawRecipe, p: Profile, id: string, kcal: number, old: Recipe): Recipe | { reason: string } {
-  const r = buildRecipe(raw, p, id);
-  if ("reason" in r) return r;
-  if (Math.abs(r.kcal - kcal) > kcal * 0.15) return { reason: `it has ${r.kcal} kcal, it must be close to ${kcal}` };
-  if (Object.values(old.title).some((t) => t.toLowerCase() === r.title.en.toLowerCase())) return { reason: "it is the same dish again" };
-  return r;
-}
+/** Plans made earlier have titles in one language only. */
+const same = (a: Recipe, b: Recipe) => Object.values(a.title).some((x) => Object.values(b.title).includes(x));
 
-/** Checks the model's meals against her diet, allergies and calories. The reason goes back to the model. */
-export function buildMeals(raw: RawMeals, p: Profile): Meals | { reason: string } {
-  const title = raw.title.trim().slice(0, 100), summary = raw.summary.trim().slice(0, 600);
-  if (!title) return { reason: "the title is empty" };
-  if (raw.days.length !== DAYS) return { reason: `there must be exactly ${DAYS} days` };
-  const [min, max] = kcalRange(p), recipes: Record<string, Recipe> = {}, days: MealDay[] = [];
-  for (const [i, day] of raw.days.entries()) {
-    const ids = {} as MealDay;
-    let total = 0;
-    for (const meal of MEALS) {
-      const _id = `d${i + 1}-${meal}`, r = buildRecipe(day[meal], p, _id);
-      if ("reason" in r) return r;
-      recipes[_id] = r;
-      ids[meal] = _id;
-      total += r.kcal;
-    }
-    if (total < min || total > max) return { reason: `day ${i + 1} has ${total} kcal, it must be ${max === Infinity ? `at least ${min}` : `from ${min} to ${max}`}` };
-    days.push(ids);
-  }
-  return { title, summary, days, recipes };
+/** Dishes that can take one place in a plan, sized for her day. Those this plan has not had yet come first, then the one it had longest ago. */
+export function swapOptions(p: Profile, wish: Pick<MealChoices, "style" | "avoid">, library: Library, plan: Pick<Meals, "days" | "recipes" | "portion">, day: number, meal: Meal, random: Random): Recipe[] {
+  const { recipes, portion = 1 } = plan, today = plan.days[day], old = recipes[today[meal]];
+  const others = MEALS.filter((m) => m !== meal).map((m) => recipes[today[m]]).filter(Boolean), had = Object.values(recipes);
+  const last = (r: Recipe) => had.findLastIndex((x) => same(x, r));
+  const dishes = shuffled(dishesFor(p, wish, library)[meal].filter((r) => ![old, ...others].some((x) => same(x, r))), random).sort((a, b) => last(a) - last(b));
+  const kcal = swapKcal(p, old.kcal * portion, others.reduce((n, r) => n + r.kcal * portion, 0));
+  // The page multiplies a library plan by its own portion again.
+  return dishes.map((dish) => resize(dish, portionFor(kcal, dish.kcal) / portion, meal, dish._id));
+}
+/** The dish she picked, or the best one. Null when it does not fit her diet and allergies. */
+export function swapFor(p: Profile, wish: Pick<MealChoices, "style" | "avoid">, library: Library, plan: Pick<Meals, "days" | "recipes" | "portion">, day: number, meal: Meal, _id: string, random: Random, pick?: string): Recipe | null {
+  const options = swapOptions(p, wish, library, plan, day, meal, random), dish = pick ? options.find((r) => r._id === pick) : options[0];
+  return dish ? { ...dish, _id } : null;
 }

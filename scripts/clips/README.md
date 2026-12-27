@@ -51,3 +51,11 @@ For each key and each midpoint: lowest point of every body part and joint positi
 2. No "OUT OF REACH" line. No visible slide of a planted part (compare its position between keys).
 3. Knee under 150 degrees of bend, elbow under 145, never bent backwards. Knees track over the toes.
 4. The sheet must look right to a coach and match the steps in `src/content/exercises.ts`; the primary muscles face the camera.
+
+## Gym machines
+EX["machine"]=f(J,t): returns the machine as a list of parts for the moment t (0..1), placed from her joints J (dictionary of positions: hipL, kneeL, ankleL, toeL, shoulderL, elbowL, wristL, palmL, tipL, head, crown, chest, shoulders, pelvis, and the same with R; hdL/hdR = hand rotation). The number, order, sizes and radii of the parts must be the same at every moment; positions, turns and rod ends may change.
+- ("box", centre, (x,y,z) size, colour[, turn]): turn = (rx,ry,rz) degrees, or a 3x3 matrix whose columns are the box's own axes.
+- ("rod", from, to, radius, colour): round tube or, when short and thick, a weight plate or pulley. Good for frames, handles, cables, rollers.
+- colours: frame, pad, plate, belt, mark, cable, screen (dark or cool), steel, yel (accents and the parts she touches or adjusts), red (stop button).
+See exercises/Leg_Press.py. Whatever moves in reality moves: weight stack (box sliding up with the cable), cables (rod from pulley to handle), levers turning round their real pivot, handles following palmL/palmR, rollers on shins, treadmill belt marks, stairs.
+Use frame_also=[(x,y,z)] so that the important part of the machine is in the picture. Keep the machine open towards the camera: no post, plate or pad in front of the working muscles, hands or feet.

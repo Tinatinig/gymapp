@@ -1,7 +1,7 @@
 import { phaseOf, type CycleInfo, type Phase } from "@/lib/cycle";
 import type { T } from "@/lib/i18n";
 
-export const PHASE_COLOR: Record<Phase, string> = { menstrual: "#a8475c", follicular: "#2a9d8f", ovulatory: "#b5700f", luteal: "#5b6bc0" };
+export const PHASE_COLOR: Record<Phase, string> = { menstrual: "#9a4548", follicular: "#2a9d8f", ovulatory: "#b5700f", luteal: "#5b6bc0" };
 export const PHASES = Object.keys(PHASE_COLOR) as Phase[];
 
 

@@ -3,19 +3,21 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { unlockSound } from "@/lib/beep";
 import { usePlayerPrefs } from "@/lib/player-prefs";
+import { partsOf } from "@/lib/parts";
 import { minutesOf, stepsOf } from "@/lib/session";
 import type { Exercise, Workout } from "@/lib/types";
 import { useApp } from "./context";
 import { WorkoutPhoto } from "./media";
 import { Move } from "./move";
 import { Hero, heroPhoto, Icon, LockPanel, Notice } from "./ui";
-import { list } from "./workout-bits";
+import { amount, HowTo, list } from "./workout-bits";
 
 type Props = { workout: Workout; exercises: Record<string, Exercise>; back: string; backLabel: string; play: string; locked?: boolean; children?: ReactNode };
 export function WorkoutView({ workout: w, exercises, back, backLabel, play, locked, children }: Props) {
   const { t, lang } = useApp();
   const [prefs, setPrefs] = usePlayerPrefs();
   const items = w.items.filter((i) => exercises[i.exercise]);
+  const parts = partsOf(items);
   const minutes = (short: boolean) => minutesOf(stepsOf(items, short));
   // Sound is allowed only after a tap, and this is the last one before a hands-free session.
   const start = (own: boolean) => { unlockSound(); setPrefs({ list: own, own }); };
@@ -39,13 +41,17 @@ export function WorkoutView({ workout: w, exercises, back, backLabel, play, lock
         <ol className="divide-y divide-line">
           {items.map((i, n) => {
             const e = exercises[i.exercise];
+            // The heading sits in the first row of its part, so the list keeps counting through.
+            const part = parts && parts[n] !== parts[n - 1] && parts[n];
+            const inPart = part ? items.filter((_, k) => k >= n && parts.slice(n, k + 1).every((x) => x === part)) : [];
             return (
-              <li key={n} className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-4 py-4 wrap-anywhere sm:grid-cols-[13rem_1fr]">
-                <Move id={e._id} images={e.images} alt={e.name[lang]} missing={t("noPhoto")} />
+              <li key={n} className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-1 py-4 wrap-anywhere sm:grid-cols-[13rem_1fr]">
+                {part && <h3 className="display col-span-2 mt-3 mb-2 flex items-baseline justify-between gap-3 text-xl">{t(`part_${part}`)}<span className="font-sans text-base font-normal text-muted">{minutesOf(stepsOf(inPart, prefs.short))} {t("min")}</span></h3>}
+                <Move id={e._id} images={e.images} alt={e.name[lang]} missing={t("noPhoto")} className="sm:row-span-2" />
                 <div><h3 className="text-lg leading-snug font-semibold">{e.name[lang]}</h3>
-                  <p className="text-muted">{prefs.short ? 1 : i.sets} × {i.secs ? `${i.secs} ${t("sec")}` : `${i.reps} ${t("reps")}`}{i.rest > 0 && `, ${t("rest").toLowerCase()} ${i.rest} ${t("sec")}`}</p>
-                  <details className="text-sm"><summary className="flex min-h-11 items-center gap-1 font-semibold text-rose">{t("howTo")}<span className="turn"><Icon name="down" size={16} /></span></summary><ol className="list-decimal space-y-1 pl-5">{e.steps[lang].map((s) => <li key={s}>{s}</li>)}</ol></details>
-                </div>
+                  <p className="text-muted">{prefs.short ? 1 : i.sets} × {amount(i, t)}{i.rest > 0 && `, ${t("rest").toLowerCase()} ${i.rest} ${t("sec")}`}</p>
+                  </div>
+                <div className="max-sm:col-span-2 sm:col-start-2"><HowTo {...{ e, t, lang }} /></div>
               </li>);
           })}
         </ol>

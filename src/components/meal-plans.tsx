@@ -39,6 +39,7 @@ function Featured({ dishes, onOpen }: { dishes: Dish[]; onOpen: (d: OpenDish) =>
   );
 }
 
+const FIRST = 8;
 const TILE: Record<Meal, string> = { breakfast: "oats-berries", lunch: "tuna-potato", dinner: "salmon-vegetables", snack: "hummus-carrots" };
 
 export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[] }) {
@@ -49,7 +50,7 @@ export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[]
   const kcal = profile && calories(profile);
   // Weight-loss plans are not offered to minors or around pregnancy, so they wait until the profile is read.
   const shown = plans.filter((p) => !(p.goal === "lose" && (!s || (profile && kcal === null)))).sort((a, b) => +a.premium - +b.premium);
-  const of = (m: Meal) => dishes.filter((d) => d.meals.includes(m)).sort((a, b) => +suits(b.r, profile) - +suits(a.r, profile));
+  const of = (m: Meal) => dishes.filter((d) => d.meals.includes(m)).sort((a, b) => +suits(b.r, profile) - +suits(a.r, profile) || +FOOD.has(b.r._id) - +FOOD.has(a.r._id));
   const card = (m: Meal, d: Dish) => <DishCard r={d.r} meal={m} locked={d.locked} onOpen={() => setOpen({ r: d.r, meal: m, portion: 1 })} />;
   return (
     <div className="studio">
@@ -59,7 +60,7 @@ export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[]
         <a href="#plans" className="btn-quiet shrink-0">{t("weekPlans")}<Icon name="down" size={18} /></a>
         <Link href={`/${lang}/personal?kind=meals`} className="btn-quiet shrink-0">{t("madeForYou")}<Icon name="forward" size={18} /></Link>
       </div>
-      <div role="group" aria-label={t("meals")} className="shelf mt-8 gap-3">
+      <div id="dishes" role="group" aria-label={t("meals")} className="shelf scroll-mt-4 mt-8 gap-3">
         {(["all", ...MEALS] as const).map((m) => (
           <button key={m} type="button" aria-pressed={meal === m} onClick={() => setMeal(m)} className="group grid w-24 shrink-0 grid-cols-[minmax(0,1fr)] content-start gap-2 rounded-2xl text-center text-sm leading-tight aria-pressed:font-semibold aria-pressed:text-rose sm:w-32">
             <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-2xl bg-plum text-white outline-offset-3 group-aria-pressed:outline-3 group-aria-pressed:outline-rose">{m === "all" ? <Icon name="meals" size={32} /> : <Food id={TILE[m]} className="size-full" />}</span>
@@ -70,7 +71,8 @@ export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[]
         : MEALS.map((m) => (
           <section key={m} aria-labelledby={`meal-${m}`} className="mt-10">
             <h2 id={`meal-${m}`} className="display mb-3 text-2xl sm:text-3xl">{t(m)}</h2>
-            <ul className="shelf gap-4 md:grid! md:grid-cols-3 md:gap-y-7 lg:grid-cols-4">{of(m).map((d) => <li key={d.r._id} className="w-[68vw] max-w-72 shrink-0 md:w-auto md:max-w-none">{card(m, d)}</li>)}</ul>
+            <ul className="shelf gap-4 md:grid! md:grid-cols-3 md:gap-y-7 lg:grid-cols-4">{of(m).slice(0, FIRST).map((d) => <li key={d.r._id} className="w-[68vw] max-w-72 shrink-0 md:w-auto md:max-w-none">{card(m, d)}</li>)}</ul>
+            {of(m).length > FIRST && <button type="button" className="btn-quiet mt-4" onClick={() => { setMeal(m); document.getElementById("dishes")?.scrollIntoView(); }}>{t("showAll", { n: of(m).length })}</button>}
           </section>))}
       <section id="plans" aria-labelledby="plans-h" className="mt-14">
         <h2 id="plans-h" className="display text-3xl sm:text-4xl">{t("weekPlans")}</h2>

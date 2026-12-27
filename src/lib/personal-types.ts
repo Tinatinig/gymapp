@@ -1,26 +1,32 @@
-import type { Phase } from "./cycle.ts";
 import type { Profile } from "./plan.ts";
-import type { Exercise, Lang, MealDay, Recipe, Workout } from "./types.ts";
+import type { Exercise, L, MealDay, Recipe, Workout } from "./types.ts";
 
-/** PATCH /api/personal: a new dish in place of one she does not like. Changing a library plan saves her own copy of it. Answers { id } of her plan. */
-export type SwapRequest = { source: "personal" | "library"; id: string; day: number; meal: keyof MealDay; wish: string; lang: Lang; profile: Profile };
-/** New dishes one account can ask for in 24 hours, counted apart from whole plans. */
-export const SWAP_LIMIT = 15;
-export const WISH_MAX = 200;
-
+export const AREAS = ["full", "legs", "core", "upper", "back"] as const;
+export const MINUTES = [15, 25, 40] as const;
+export const PLACES = ["none", "own", "gym"] as const;
+export const EFFORTS = ["gentle", "normal", "hard"] as const;
+export const PLAN_DAYS = [3, 7] as const;
+export const STYLES = ["any", "quick", "protein"] as const;
+export type WorkoutChoices = { area: (typeof AREAS)[number]; minutes: (typeof MINUTES)[number]; place: (typeof PLACES)[number]; effort: (typeof EFFORTS)[number] };
+export type MealChoices = { days: (typeof PLAN_DAYS)[number]; style: (typeof STYLES)[number]; /** Allergens to leave out in this plan only. */ avoid: string[] };
 export type PersonalKind = "workout" | "meals";
-export const REQUEST_MAX = 500;
-/** New plans one account can make in 24 hours. Every plan costs money, also a failed one. */
-export const DAILY_LIMIT = 5;
+export type Choice = { kind: "workout"; choices: WorkoutChoices } | { kind: "meals"; choices: MealChoices };
 
 /** POST /api/personal. The profile comes from the browser and is checked again on the server. */
-export type PersonalRequest = { kind: PersonalKind; lang: Lang; request: string; profile: Profile; phase: Phase | null };
-/** Errors as { error: PersonalError }: signIn 401, locked 403, invalid 400, limit 429, off 503, failed 502. */
-export type PersonalError = "signIn" | "locked" | "invalid" | "limit" | "off" | "failed";
-/** What the list shows. GET /api/personal answers { items: PersonalCard[]; left: number }, newest first. POST answers { id }. DELETE /api/personal?id= answers { ok: true }. */
-export type PersonalCard = { id: string; kind: PersonalKind; title: string; summary: string; request: string; createdAt: string; minutes?: number; days?: number };
+export type PersonalRequest = Choice & { profile: Profile };
+/** PATCH /api/personal: another dish in place of one she does not like. Without `dish` it answers { options: SwapOption[] } and changes nothing.
+ *  With it the plan is changed and it answers { id } of her plan. Changing a library plan saves her own copy of it. */
+export type SwapOption = Pick<Recipe, "title" | "kcal" | "protein" | "minutes" | "diet" | "photo"> & { id: string };
+export type SwapRequest = { dish?: string; source: "personal" | "library"; id: string; day: number; meal: keyof MealDay; profile: Profile };
+/** New plans and new dishes one account can make in 24 hours, against abuse. */
+export const DAILY_LIMIT = 20, SWAP_LIMIT = 50;
 
-/** getPersonal(id) in personal-server.ts returns one of these for the signed-in owner, otherwise null. */
-export type PersonalPlan =
-  | { kind: "workout"; request: string; workout: Workout; exercises: Record<string, Exercise> }
-  | { kind: "meals"; request: string; title: string; summary: string; days: MealDay[]; recipes: Record<string, Recipe>; portion?: number };
+/** Errors as { error: PersonalError }: signIn 401, locked 403, invalid 400, limit 429, few 422 (not enough dishes or exercises fit), failed 500. */
+export type PersonalError = "signIn" | "locked" | "invalid" | "limit" | "few" | "failed";
+/** What the list shows. GET /api/personal answers { items: PersonalCard[]; left: number }, newest first. POST answers { id }. DELETE /api/personal?id= answers { ok: true }. */
+export type PersonalCard = { id: string; kind: PersonalKind; title: L; summary: L; minutes?: number; days?: number };
+
+/** getPersonal(id) in personal-server.ts returns one of these for the signed-in owner, otherwise null. `request` is text from older plans. */
+export type PersonalPlan = { request: string; made?: Choice } & (
+  | { kind: "workout"; workout: Workout; exercises: Record<string, Exercise> }
+  | { kind: "meals"; title: L; summary: L; days: MealDay[]; recipes: Record<string, Recipe>; portion?: number });
