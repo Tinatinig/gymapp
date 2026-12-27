@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { APP_NAME, LANG_NAMES, LANGS } from "@/lib/i18n";
 import { useSession } from "@/lib/auth-client";
 import { LEGAL } from "@/lib/legal-pages";
@@ -18,21 +18,37 @@ function Tabs() {
   const path = usePathname().slice(3);
   // During a workout or the first questions the bottom bar would only invite accidental taps.
   const focused = path === "/onboarding" || path.endsWith("/play");
+  // One marker slides to the open tab: behind the whole tab on wide screens, behind its icon on phones.
+  const box = useRef<HTMLDivElement>(null), [mark, setMark] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const o = new ResizeObserver(() => {
+      const tab = el.querySelector<HTMLElement>("[aria-current]"), icon = tab?.querySelector<HTMLElement>("[data-icon]");
+      const a = (icon?.offsetWidth ? icon : tab)?.getBoundingClientRect(), b = el.getBoundingClientRect();
+      setMark(a?.width ? { x: a.x - b.x, y: a.y - b.y, width: a.width, height: a.height } : null);
+    });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [path]);
   return (
-    <nav aria-label={t("menu")} className={`${focused ? "max-md:hidden" : ""} fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:bg-transparent md:pb-0`}>
-      <ul className="mx-auto flex max-w-lg justify-between px-1 md:gap-1">
+    <nav aria-label={t("menu")} className={`${focused ? "max-md:hidden" : ""} fixed inset-x-0 bottom-0 z-20 glass border-t border-line pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:pb-0`}>
+      <div ref={box} className="relative isolate mx-auto max-w-lg">
+      {mark && <span aria-hidden="true" className="absolute top-0 left-0 -z-10 rounded-full bg-blush transition-[translate,width] duration-500 ease-[cubic-bezier(.3,1.25,.4,1)] motion-reduce:transition-none md:bg-rose" style={{ translate: `${mark.x}px ${mark.y}px`, width: mark.width, height: mark.height }} />}
+      <ul className="flex justify-between px-1 md:gap-1 md:px-0">
         {TABS.map(([key, href]) => {
           const on = href ? path.startsWith(href) || (key === "workouts" && /^\/(programs|plan|personal|challenges)/.test(path)) : path === "" || path === "/";
           return (
             <li key={key} className="min-w-0 flex-1 md:flex-none">
               <Link prefetch href={`/${lang}${href}`} aria-current={on ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.69rem] min-[360px]:text-xs md:min-h-11 md:rounded-full md:px-4 md:text-sm ${on ? "font-semibold text-rose md:bg-blush md:text-rose-deep" : "text-muted hover:text-ink"}`}>
-                <span className={`rounded-full px-4 py-0.5 transition-colors md:hidden ${on ? "bg-blush" : ""}`}><Icon name={key} /></span>{t(key)}
+                className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.69rem] min-[360px]:text-xs font-medium transition-colors duration-300 md:min-h-11 md:rounded-full md:px-2.5 md:text-[.95rem] lg:px-4.5 ${on ? `font-semibold text-rose md:text-on ${mark ? "" : "md:bg-rose"}` : "text-ink/75 hover:text-ink md:text-ink md:hover:bg-blush/70"}`}>
+                <span data-icon className={`rounded-full px-4 py-0.5 md:hidden ${on && !mark ? "bg-blush" : ""}`}><Icon name={key} /></span>{t(key)}
               </Link>
             </li>
           );
         })}
       </ul>
+      </div>
     </nav>
   );
 }
@@ -73,8 +89,8 @@ function AccountLink() {
   const { data, isPending } = useSession();
   if (data) return null; // the account is in Settings
   return (
-    <Link href={`/${lang}/sign-in`} className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-semibold text-rose hover:text-rose-deep ${isPending ? "invisible" : ""}`}>
-      <span className="sm:hidden"><Icon name="account" /></span><span className="sr-only sm:not-sr-only">{t("signIn")}</span>
+    <Link href={`/${lang}/sign-in`} className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-semibold text-rose transition-colors hover:text-rose-deep lg:bg-rose lg:px-4 lg:text-on lg:hover:bg-rose-deep lg:hover:text-on ${isPending ? "invisible" : ""}`}>
+      <span className="lg:hidden"><Icon name="account" /></span><span className="sr-only lg:not-sr-only">{t("signIn")}</span>
     </Link>
   );
 }
@@ -83,7 +99,7 @@ function AccountLink() {
 function ProfileLink() {
   const { lang, t } = useApp();
   const user = useSession().data?.user;
-  return <Link href={`/${lang}/settings`} aria-label={t("sLink")} className="grid size-11 place-items-center rounded-full text-muted hover:text-ink">{user ? <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-rose text-sm font-bold text-on">{[...(user.name || user.email)][0].toUpperCase()}</span> : <Icon name="settings" />}</Link>;
+  return <Link href={`/${lang}/settings`} aria-label={t("sLink")} className="group grid size-11 place-items-center rounded-full text-muted hover:text-ink md:text-ink">{user ? <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-plum font-bold text-white dark:bg-rose dark:text-on transition-transform group-hover:scale-105 md:size-10">{[...(user.name || user.email)][0].toUpperCase()}</span> : <Icon name="settings" />}</Link>;
 }
 
 /** Only the admin sees it. */
@@ -91,7 +107,7 @@ function AdminLink() {
   const { lang, t } = useApp();
   const { data } = useSession(), on = usePathname().slice(3).startsWith("/admin");
   if (!data?.user.admin) return null;
-  return <Link href={`/${lang}/admin`} aria-current={on ? "page" : undefined} className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm md:px-4 ${on ? "font-semibold text-rose md:bg-blush md:text-rose-deep" : "text-muted hover:text-ink"}`}><span className="md:hidden"><Icon name="admin" /></span><span className="sr-only md:not-sr-only">{t("aAdmin")}</span></Link>;
+  return <Link href={`/${lang}/admin`} aria-current={on ? "page" : undefined} title={t("aAdmin")} className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-medium transition-colors lg:px-3 ${on ? "bg-blush font-semibold text-rose-deep" : "text-muted hover:text-ink md:text-ink md:hover:bg-blush/70"}`}><Icon name="admin" size={20} /><span className="sr-only lg:not-sr-only">{t("aAdmin")}</span></Link>;
 }
 
 function Footer() {
@@ -114,13 +130,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Waves />
-      <header className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 md:sticky md:top-3 md:z-20 md:mt-3 md:rounded-full md:bg-card md:py-1.5 md:pr-3 md:pl-6 md:shadow-[0_.5rem_1.75rem_rgb(61_15_82/.1)]">
-        <Link href={`/${lang}`} className="display mr-auto py-2 text-[clamp(1.2rem,6.6vw,1.7rem)] text-rose">{APP_NAME}</Link>
+      <header className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 md:sticky md:top-3 md:z-20 md:mt-3 topbar md:max-lg:gap-1 md:grid md:w-[calc(100%-1.5rem)] md:grid-cols-[1fr_auto_1fr] md:rounded-full md:py-2 md:pr-2.5 md:pl-3">
+        <Link href={`/${lang}`} className="display mr-auto flex min-h-11 items-center gap-2.5 text-[clamp(1.2rem,6.6vw,1.7rem)] text-rose md:text-[1.3rem] lg:text-[1.55rem]">
+          <span aria-hidden="true" className="hidden size-10 place-items-center rounded-full bg-rose text-on lg:grid"><svg viewBox="0 0 24 24" className="size-6" fill="currentColor"><path d="M12 3c3.8 4.9 5.8 8 5.8 11a5.8 5.8 0 0 1-11.6 0c0-3 2-6.1 5.8-11z" /></svg></span>{APP_NAME}</Link>
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
           <Suspense><AdminLink /></Suspense>
-          <Suspense><LangMenu /></Suspense>
-          <ThemeButton />
+          <div className="flex items-center rounded-full md:mx-1.5 md:bg-blush/50 md:px-0.5 md:*:text-ink"><Suspense><LangMenu /></Suspense><ThemeButton /></div>
           <AccountLink />
           <ProfileLink />
         </div>

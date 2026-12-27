@@ -112,7 +112,28 @@
   select.input { appearance: none; padding-right: 2.25rem; text-overflow: ellipsis; background: var(--color-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f7d82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 10l6 6 6-6'/%3E%3C/svg%3E") no-repeat right .75rem center / 1.1rem; }
   .input:hover { border-color: var(--color-muted); }
   .input[aria-invalid="true"] { border-color: var(--color-rose); }
-  .lang-menu { position: absolute; inset: 4rem max(1rem, calc(50vw - 31rem)) auto auto; min-width: 12rem; border-radius: 1.25rem; background: var(--color-card); color: var(--color-ink); padding: .4rem; box-shadow: 0 .75rem 2rem rgb(61 15 82 / .2); }
+  /* Frosted glass. Solid where the browser cannot blur or she asked for less transparency.
+     The top bar has it on wide screens only: a blurred parent would trap the phone menu, which is fixed inside it. */
+  .glass, .topbar, .lang-menu { --glass: var(--color-card); --blur: none; }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    @media not (prefers-reduced-transparency: reduce) {
+      .glass, .topbar, .lang-menu { --glass: color-mix(in srgb, var(--color-card) 77%, transparent); --blur: blur(18px) saturate(1.7); }
+      [data-theme="dark"] :is(.glass, .topbar, .lang-menu) { --glass: color-mix(in srgb, var(--color-card) 80%, transparent); }
+      .glass, .lang-menu { --glass: color-mix(in srgb, var(--color-card) 84%, transparent); }
+    }
+  }
+  .lang-menu { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+  @media (max-width: 47.99rem) { .glass { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); } }
+  @media (min-width: 48rem) { .topbar { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid color-mix(in srgb, var(--color-card) 80%, transparent); } }
+  /* The bar lifts off the page once the page moves under it. */
+  @media (min-width: 48rem) {
+    .topbar { box-shadow: 0 .75rem 2rem rgb(61 15 82 / .14); }
+    [data-theme="dark"] .topbar { box-shadow: 0 .75rem 2rem rgb(0 0 0 / .45), inset 0 0 0 1px var(--color-line); }
+    @supports (animation-timeline: scroll()) { .topbar { animation: lift linear both; animation-timeline: scroll(); animation-range: 0 6rem; } }
+  }
+  @keyframes lift { from { box-shadow: 0 .25rem 1rem rgb(61 15 82 / .05), inset 0 0 0 1px transparent } }
+  .lang-menu { position: absolute; inset: 4rem max(1rem, calc(50vw - 31rem)) auto auto; min-width: 12rem; border-radius: 1.25rem; color: var(--color-ink); padding: .4rem; box-shadow: 0 .75rem 2rem rgb(61 15 82 / .2); }
+  @media (min-width: 48rem) { .lang-menu { position: fixed; top: 5rem; } }
   /* A row of choices that scrolls sideways on phones instead of pushing the content down. */
   .scroll-row { display: flex; gap: .5rem; overflow-x: auto; margin-inline: -1rem; padding: .25rem 1rem; scrollbar-width: none; }
   .scroll-row > * { flex-shrink: 0; }
