@@ -132,7 +132,7 @@ export function Personal({ workouts, programs }: { workouts: Workout[]; programs
   return (
     <div className="mx-auto max-w-3xl">
       <PageHead title={t("madeForYou")} text={t(unlocked ? "madeText" : "pSoon")} />
-      {!s || (unlocked && isPending) ? <Skeleton label={t("loading")} />
+      {!s || isPending ? <Skeleton label={t("loading")} />
         : !unlocked ? s.profile ? <Suggested s={s} p={s.profile} {...{ programs, workouts }} /> : <Preview />
         : !data ? gate("pSignIn", "sign-in", "signIn")
         : !s.profile ? gate("pProfile", "onboarding", "start")

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import type { Filter } from "mongodb";
 import { withSpanish } from "@/content/es";
 import { programs as starters } from "@/content/workouts";
+import { getViewer } from "./admin";
 import { col } from "./db";
 import { FOOD, photoOf } from "./media";
 
@@ -20,16 +21,17 @@ async function one<K extends CollectionName>(name: K, id: string) {
   return (await byIds(name, [id]))[id] ?? null;
 }
 
-const unlocked = () => process.env.PREMIUM_UNLOCKED === "true";
-export const isLocked = (x: { premium: boolean }) => x.premium && !unlocked();
-export const premiumUnlocked = unlocked;
+/** Opens Premium for everyone, without an account. */
+export const openToAll = () => process.env.PREMIUM_UNLOCKED === "true";
+export const hasPremium = async () => openToAll() || !!(await getViewer())?.premium;
+export const isLocked = async (x: { premium: boolean }) => x.premium && !(await hasPremium());
 
 export const listWorkouts = (): Promise<Workout[]> => all("workouts");
 
 export async function getWorkout(id: string) {
   const workout = await one("workouts", id);
   if (!workout) return null;
-  const exercises = isLocked(workout) ? {} : await byIds("exercises", workout.items.map((i) => i.exercise));
+  const exercises = (await isLocked(workout)) ? {} : await byIds("exercises", workout.items.map((i) => i.exercise));
   return { workout, exercises: exercises as Record<string, Exercise> };
 }
 
@@ -39,7 +41,7 @@ export const listPrograms = async (): Promise<Program[]> =>
 export async function getProgram(id: string) {
   const program = await one("programs", id);
   if (!program) return null;
-  return { program, workouts: isLocked(program) ? {} : await byIds("workouts", program.week) };
+  return { program, workouts: (await isLocked(program)) ? {} : await byIds("workouts", program.week) };
 }
 
 const recipeIds = (p: MealPlan) => p.days.flatMap((d) => [d.breakfast, d.lunch, d.dinner, d.snack]);
@@ -62,16 +64,16 @@ export async function listMealPlans(): Promise<PlanCard[]> {
 /** Every dish with the meals it suits. Recipes found only in locked plans come without ingredients and steps. */
 export type Dish = { r: Recipe; meals: Meal[]; locked: boolean };
 export async function listDishes(): Promise<Dish[]> {
-  const [plans, recipes] = await Promise.all([all("mealPlans"), all("recipes")]);
+  const [plans, recipes, premium] = await Promise.all([all("mealPlans"), all("recipes"), hasPremium()]);
   return recipes.flatMap((r) => {
     const using = plans.filter((p) => recipeIds(p).includes(r._id));
     if (!using.length && !r.meals?.length) return [];
-    const locked = using.length > 0 && using.every(isLocked), none = { en: [], ka: [], es: [] };
+    const locked = using.length > 0 && !premium && using.every((p) => p.premium), none = { en: [], ka: [], es: [] };
     return [{ r: locked ? { ...r, ingredients: none, steps: none } : r, meals: MEALS.filter((m) => r.meals?.includes(m) || using.some((p) => p.days.some((d) => d[m] === r._id))), locked }];
   });
 }
 export async function getMealPlan(id: string) {
   const plan = await one("mealPlans", id);
   if (!plan) return null;
-  return { plan, recipes: (isLocked(plan) ? {} : await byIds("recipes", recipeIds(plan))) as Record<string, Recipe> };
+  return { plan, recipes: ((await isLocked(plan)) ? {} : await byIds("recipes", recipeIds(plan))) as Record<string, Recipe> };
 }

@@ -15,7 +15,7 @@ export default async function Page({ params }: PageProps<"/[lang]/programs/[id]"
     <>
       <PageHead title={p.title[lang]} text={p.summary[lang]} back={`/${lang}/workouts`} backLabel={t("workouts")} />
       <p className="-mt-3 mb-5 font-medium">{p.weeks} {t("weeks")}, {t("perWeek", { n: p.week.length })}, {t(p.level).toLowerCase()}</p>
-      {isLocked(p) ? <LockPanel t={t} lang={lang} /> : <>
+      {(await isLocked(p)) ? <LockPanel t={t} lang={lang} /> : <>
         <ProgramActions program={{ id: p._id, title: p.title, week: p.week, weeks: p.weeks, done: 0 }} />
         {["machines", "weights"].includes(p.type) && p.weeks > 2 && <section className="card mt-6" aria-labelledby="progress"><h2 id="progress" className="display text-xl">{t("howProgress")}</h2>
           <ul className="mt-2 grid gap-2"><li>{t("weekFirst")}</li><li>{t("weekMiddle", { n: p.weeks - 1 })}</li><li>{t("weekLast", { n: p.weeks })}</li></ul></section>}

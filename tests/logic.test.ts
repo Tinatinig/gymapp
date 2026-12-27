@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
 import { isAdminUser } from "../src/lib/admin-access.ts";
+import { addMonths, endOfDay, isPremium, planInfo, validUntil } from "../src/lib/premium.ts";
 import { themeScript } from "../src/lib/theme.ts";
 import { deviceOf, signupInfo } from "../src/lib/signup.ts";
 import { addDays, isDate, localParts } from "../src/lib/dates.ts";
@@ -322,4 +323,20 @@ test("the saved theme wins, otherwise the device decides", () => {
     return documentElement.dataset.theme;
   };
   assert.deepEqual([shown("dark", false), shown("light", true), shown("auto", true), shown(null, true), shown(null, false)], ["dark", "light", "dark", "dark", "light"]);
+});
+
+test("Premium lasts through its last day in Georgia, then ends by itself", () => {
+  const premiumSince = new Date("2026-12-01T10:00:00Z"), premiumUntil = endOfDay("2026-12-31"), at = (s: string) => new Date(s);
+  assert.equal(isPremium({ premiumSince, premiumUntil }, at("2026-12-31T19:59:00Z")), true);
+  assert.equal(isPremium({ premiumSince, premiumUntil }, at("2026-12-31T20:00:00Z")), false);
+  assert.equal(isPremium({ premiumSince: premiumSince.toISOString(), premiumUntil: null }), true);
+  for (const never of [null, undefined, {}, { premiumUntil: endOfDay("2099-01-01") }]) assert.equal(isPremium(never), false);
+  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2026-12-30T21:00:00Z")), { active: true, since: "2026-12-01", until: "2026-12-31", left: 0 });
+  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2027-01-02T00:00:00Z")), { active: false, since: "2026-12-01", until: "2026-12-31", left: undefined });
+});
+test("plan dates: months are clamped, and past or broken dates are refused", () => {
+  assert.deepEqual([addMonths("2027-01-31", 1), addMonths("2026-12-27", 1), addMonths("2028-02-29", 12)], ["2027-02-28", "2027-01-27", "2029-02-28"]);
+  const now = new Date("2026-12-27T21:00:00Z"); // already the 28th in Georgia
+  assert.equal(validUntil("2026-12-28", now), true);
+  for (const bad of ["2026-12-27", "2027-02-30", "", null, 5, { $gt: "" }, "2100-01-01"]) assert.equal(validUntil(bad, now), false);
 });

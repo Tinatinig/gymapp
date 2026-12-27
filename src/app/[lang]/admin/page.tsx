@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { PlanEditor } from "@/components/plan-editor";
 import { Icon, PageHead } from "@/components/ui";
 import { getViewer } from "@/lib/admin";
 import { listUsers, PAGE, SHOW } from "@/lib/admin-data";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false } };
 /** Always the current users, so nothing here can be prepared in advance. */
 export const instant = false;
 const LABEL = { all: "all", premium: "premium", free: "aFree", new: "aNew" } as const satisfies Record<(typeof SHOW)[number], Key>;
-const COLS = "md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)] md:items-center md:gap-4";
+const COLS = "md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)] md:items-center md:gap-4";
 /** On phones every value carries its label. On wide screens the header row shows it. */
 const Cell = ({ label, sub, children }: { label: string; sub?: string; children: ReactNode }) => (
   <div className="min-w-0 text-sm wrap-anywhere"><dt className="text-muted md:sr-only">{label}</dt><dd>{children}{sub && <span className="block text-muted">{sub}</span>}</dd></div>
@@ -60,7 +61,7 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
                 <a href={`mailto:${u.email}`} className="block py-1 text-sm text-rose wrap-anywhere hover:underline">{u.email}</a></div>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 pl-14 md:contents">
-              <Cell label={t("aPlan")}>{u.premium ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t("premium")}</span> : t("aFree")}</Cell>
+              <Cell label={t("aPlan")}><PlanEditor id={u.id} name={u.name || u.email} plan={u.plan} /></Cell>
               <Cell label={t("aFrom")} sub={u.signupDevice}>{[u.signupCity, u.signupCountry && countries.of(u.signupCountry)].filter(Boolean).join(", ") || t("aUnknown")}</Cell>
               <Cell label={t("aJoined")} sub={`${clock.format(u.createdAt)}, ${u.google ? "Google" : t("email").toLowerCase()}`}>{day.format(u.createdAt)}</Cell>
               <Cell label={t("aSeen")} sub={u.seen && clock.format(u.seen)}>{u.seen ? day.format(u.seen) : t("aSignedOut")}</Cell>

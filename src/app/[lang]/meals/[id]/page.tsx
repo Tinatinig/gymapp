@@ -14,7 +14,7 @@ export default async function Page({ params }: PageProps<"/[lang]/meals/[id]">) 
   return (
     <div className="studio mx-auto max-w-4xl">
       <Hero photo={<Food eager id={card?.photo} className={heroPhoto} />} title={plan.title[lang]} text={plan.summary[lang]} back={`/${lang}/meals`} backLabel={t("meals")} />
-      <div className="mt-6">{isLocked(plan) ? <LockPanel t={t} lang={lang} /> : <MealWeek days={plan.days} portion={plan.portion} recipes={recipes} goal={plan.goal} swap={{ source: "library", id }} />}</div>
+      <div className="mt-6">{(await isLocked(plan)) ? <LockPanel t={t} lang={lang} /> : <MealWeek days={plan.days} portion={plan.portion} recipes={recipes} goal={plan.goal} swap={{ source: "library", id }} />}</div>
     </div>
   );
 }

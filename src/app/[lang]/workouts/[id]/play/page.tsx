@@ -5,6 +5,6 @@ export default async function Page({ params }: PageProps<"/[lang]/workouts/[id]/
   const { lang, id } = await params;
   const data = await getWorkout(id);
   if (!data) notFound();
-  if (isLocked(data.workout)) redirect(`/${lang}/workouts/${id}`);
+  if (await isLocked(data.workout)) redirect(`/${lang}/workouts/${id}`);
   return <Player {...data} />;
 }

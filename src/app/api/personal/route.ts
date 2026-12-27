@@ -1,5 +1,5 @@
 import { getUserId } from "@/lib/auth";
-import { premiumUnlocked } from "@/lib/content";
+import { hasPremium } from "@/lib/content";
 import { ALLERGENS, MEALS } from "@/lib/types";
 import { createPersonal, listPersonal, removePersonal, swapDish } from "@/lib/personal-server";
 import { AREAS, EFFORTS, MINUTES, PLACES, PLAN_DAYS, STYLES, type PersonalError, type PersonalRequest, type SwapOption, type SwapRequest } from "@/lib/personal-types";
@@ -50,7 +50,7 @@ async function make<R>(req: Request, parse: (raw: string) => R | null, run: (use
   if (!sameOrigin(req)) return fail("invalid");
   const id = await getUserId(req.headers);
   if (!id) return fail("signIn");
-  if (!premiumUnlocked()) return fail("locked");
+  if (!(await hasPremium())) return fail("locked");
   const raw = await req.text(), body = raw.length <= MAX_CHARS ? parse(raw) : null;
   if (!body) return fail("invalid");
   const result = await run(id, body);

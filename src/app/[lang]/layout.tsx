@@ -5,7 +5,7 @@ import { AccountSync } from "@/components/account-sync";
 import { AppContext } from "@/components/context";
 import { PushSync } from "@/components/push-sync";
 import { Shell } from "@/components/shell";
-import { premiumUnlocked } from "@/lib/content";
+import { openToAll } from "@/lib/content";
 import { APP_NAME, isLang, LANGS, translator } from "@/lib/i18n";
 import { themeScript } from "@/lib/theme";
 import "../globals.css";
@@ -32,7 +32,7 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
     <html lang={lang} className={`${sans.variable} antialiased`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
-        <AppContext lang={lang} unlocked={premiumUnlocked()}>
+        <AppContext lang={lang} unlocked={openToAll()}>
           <Shell>{children}</Shell>
           <PushSync />
           <AccountSync />
