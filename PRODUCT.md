@@ -14,7 +14,7 @@ The app also supports women who are pregnant or postpartum.
 
 ## Product Purpose
 
-Nami is a fitness web app that brings workouts, programs, meal plans, cycle tracking, progress and reminders together, so a woman can plan and follow her training without switching between apps.
+Fitwomen is a fitness web app that brings workouts, programs, meal plans, cycle tracking, progress and reminders together, so a woman can plan and follow her training without switching between apps.
 
 Success measures are undecided.
 
@@ -36,7 +36,7 @@ Everything in one place: workouts, meals, cycle and reminders work together in o
 - The server stores user data only when notifications are turned on: push address, language, time zone, reminder settings and next expected period date.
 - Premium is a lock without payment. No price is set.
 - Cycle tracking is paused during pregnancy.
-- Undecided: whether the name Nami is final, and whether the app stays usable without an account.
+- Undecided: whether the name Fitwomen is final, and whether the app stays usable without an account.
 
 ## Evidence on Hand
 

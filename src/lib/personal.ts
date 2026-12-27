@@ -37,7 +37,7 @@ const FOCUS: Record<Exclude<WorkoutChoices["area"], "full">, string[]> = {
   legs: ["legs", "glutes", "hips"], core: ["core"], upper: ["chest", "shoulders", "arms", "back"], back: ["back", "hips"],
 };
 
-/** The workout and meal plan Nami suggests from her answers. She can change every choice. */
+/** The workout and meal plan Fitwomen suggests from her answers. She can change every choice. */
 export function suggest(p: Profile, onPeriod: boolean): { workout: WorkoutChoices; meals: MealChoices } {
   const around = !!stageType(p), gear = p.equipment.filter((e) => e !== "mat" && e !== "chair");
   return {

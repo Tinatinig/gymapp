@@ -115,7 +115,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <Waves />
       <header className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 md:sticky md:top-3 md:z-20 md:mt-3 md:rounded-full md:bg-card md:py-1.5 md:pr-3 md:pl-6 md:shadow-[0_.5rem_1.75rem_rgb(61_15_82/.1)]">
-        <Link href={`/${lang}`} className="display mr-auto py-2 text-[1.7rem] text-rose">{APP_NAME}</Link>
+        <Link href={`/${lang}`} className="display mr-auto py-2 text-[clamp(1.2rem,6.6vw,1.7rem)] text-rose">{APP_NAME}</Link>
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
           <Suspense><AdminLink /></Suspense>

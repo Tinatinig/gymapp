@@ -1,4 +1,4 @@
-# Nami
+# Fitwomen
 
 A fitness web app for women: workouts, programs, meal plans, cycle tracking and reminders, in Georgian, English and Spanish.
 Next.js (App Router), MongoDB, Better Auth, Web Push.

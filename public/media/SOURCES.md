@@ -2,7 +2,7 @@
 
 Exercise clips (`moves`) are our own 3D animations, made with `scripts/clips`; the body model is from MakeHuman/MPFB (CC0).
 
-The photos are free to use under the [Pexels licence](https://www.pexels.com/license/). Cropped and made smaller for Nami. They may not be sold on their own, or used to suggest that the people shown endorse Nami.
+The photos are free to use under the [Pexels licence](https://www.pexels.com/license/). Cropped and made smaller for Fitwomen. They may not be sold on their own, or used to suggest that the people shown endorse Fitwomen.
 
 - ajapsandali-chickpeas: https://www.pexels.com/photo/colorful-vegan-ratatouille-dish-close-up-36040965/ (Edita Brus)
 - apple-almonds: https://www.pexels.com/photo/pink-dumbbells-beside-an-apple-11412589/ (Towfiqu barbhuiya)

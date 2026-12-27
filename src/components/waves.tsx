@@ -1,4 +1,4 @@
-/** Nami means wave in Japanese. `a`, `b` and `c` are the page's three ribbons, from back to front. */
+/** `a`, `b` and `c` are the page's three ribbons, from back to front. */
 export const Waves = () => (
   <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[44rem] overflow-hidden">
     <svg viewBox="0 0 1440 700" preserveAspectRatio="none" className="drift h-full w-[118%]">

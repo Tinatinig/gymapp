@@ -26,7 +26,7 @@ export default async function Page({ params }: PageProps<"/[lang]/admin/messages
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-semibold">{t(`ct_${m.topic}`)}</span>{m.done && <span className="tag">{t("aAnswered")}</span>}<span className="text-sm text-muted">{when.format(m.createdAt)}</span></p>
           <p className="mt-1 text-sm wrap-anywhere text-muted">{m.name && `${m.name}, `}{m.email}{!m.userId && `. ${t("aUnproven")}`}</p>
           <p className="mt-3 wrap-anywhere whitespace-pre-wrap">{m.text}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-3"><a className="btn" href={`mailto:${m.email}?subject=Nami`}>{t("aReply")}</a><MessageActions id={m._id} done={m.done} /></div>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><a className="btn" href={`mailto:${m.email}?subject=Fitwomen`}>{t("aReply")}</a><MessageActions id={m._id} done={m.done} /></div>
         </li>))}</ul> : <p className="card py-10! text-center text-muted">{t("aNoMessages")}</p>}
     </>
   );
