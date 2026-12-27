@@ -7,6 +7,7 @@ import { useSession } from "@/lib/auth-client";
 import { LEGAL } from "@/lib/legal-pages";
 import { useApp } from "./context";
 import { Flag } from "./flag";
+import { SignOut } from "./sign-out";
 import { ThemeButton } from "./theme";
 import { Icon } from "./ui";
 import { Waves } from "./waves";
@@ -87,7 +88,7 @@ function LangMenu() {
 function AccountLink() {
   const { lang, t } = useApp();
   const { data, isPending } = useSession();
-  if (data) return null; // the account is in Settings
+  if (data) return null; // her account is behind her initial
   return (
     <Link href={`/${lang}/sign-in`} className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-semibold text-rose transition-colors hover:text-rose-deep lg:bg-rose lg:px-4 lg:text-on lg:hover:bg-rose-deep lg:hover:text-on ${isPending ? "invisible" : ""}`}>
       <span className="lg:hidden"><Icon name="account" /></span><span className="sr-only lg:not-sr-only">{t("signIn")}</span>
@@ -95,11 +96,25 @@ function AccountLink() {
   );
 }
 
-/** Her initial once she is signed in. */
-function ProfileLink() {
+/** Settings for a guest. Once she is signed in: her initial, with her account and signing out one tap away. */
+function Profile() {
   const { lang, t } = useApp();
   const user = useSession().data?.user;
-  return <Link href={`/${lang}/settings`} aria-label={t("sLink")} className="group grid size-11 place-items-center rounded-full text-muted hover:text-ink md:text-ink">{user ? <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-plum font-bold text-white dark:bg-rose dark:text-on transition-transform group-hover:scale-105 md:size-10">{[...(user.name || user.email)][0].toUpperCase()}</span> : <Icon name="settings" />}</Link>;
+  const look = "group grid size-11 place-items-center rounded-full text-muted hover:text-ink md:text-ink";
+  if (!user) return <Link href={`/${lang}/settings`} aria-label={t("sLink")} className={look}><Icon name="settings" /></Link>;
+  const item = "flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left font-medium transition-colors hover:bg-blush";
+  const close = () => document.getElementById("account-menu")?.hidePopover();
+  return <>
+    <button type="button" popoverTarget="account-menu" aria-label={t("account")} className={look}><span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-plum font-bold text-white dark:bg-rose dark:text-on transition-transform group-hover:scale-105 md:size-10">{[...(user.name || user.email)][0].toUpperCase()}</span></button>
+    <div id="account-menu" popover="auto" className="lang-menu w-72 max-w-[calc(100vw-2rem)]">
+      <p className="border-b border-line px-3 pt-2 pb-3"><span className="block truncate font-semibold">{user.name || user.email}</span>{user.name && <span className="block truncate text-sm text-muted">{user.email}</span>}</p>
+      <div className="grid pt-1.5">
+        <Link href={`/${lang}/settings`} onClick={close} className={item}><Icon name="settings" />{t("sLink")}</Link>
+        <Link href={`/${lang}/premium`} onClick={close} className={item}><Icon name="star" />{t("premium")}</Link>
+        <SignOut userId={user.id} className={`${item} text-rose-deep disabled:opacity-60`} />
+      </div>
+    </div>
+  </>;
 }
 
 /** Only the admin sees it. */
@@ -138,7 +153,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Suspense><AdminLink /></Suspense>
           <div className="flex items-center rounded-full md:mx-1.5 md:bg-blush/50 md:px-0.5 md:*:text-ink"><Suspense><LangMenu /></Suspense><ThemeButton /></div>
           <AccountLink />
-          <ProfileLink />
+          <Profile />
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-4 pb-12 md:pt-8 md:pb-16">{children}</main>

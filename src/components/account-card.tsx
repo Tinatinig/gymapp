@@ -3,11 +3,10 @@ import { useEffect, useState } from "react";
 import { authClient, authError, useSession } from "@/lib/auth-client";
 import type { Key } from "@/lib/i18n";
 import { disablePush } from "@/lib/push-client";
-import { clearAll, read, readSync } from "@/lib/store";
-import { syncNow } from "@/lib/sync";
+import { clearAll, read } from "@/lib/store";
 import { useApp } from "./context";
 
-/** Signing out and deleting the account. */
+/** Deleting the account. */
 export function AccountActions() {
   const { t } = useApp();
   const { data } = useSession();
@@ -29,16 +28,6 @@ export function AccountActions() {
     try { setMsg(await job()); } catch (e) { console.error(e); setMsg("authFailed"); }
     setBusy(false);
   }
-  const signOut = () => act(async () => {
-    await syncNow(data.user.id).catch(console.warn);
-    if (readSync()?.dirty && !confirm(t("signOutUnsaved"))) return null;
-    // Her reminders should not keep appearing on a device she signed out of.
-    if (read().push) await disablePush();
-    const { error } = await authClient.signOut();
-    if (error) return authError(error);
-    clearAll();
-    return null;
-  });
   const askDelete = () => act(async () => {
     const { data: accounts, error } = await authClient.listAccounts();
     if (error) return authError(error);
@@ -57,7 +46,6 @@ export function AccountActions() {
   return (
     <div className="grid justify-items-start gap-4">
       <p className="text-sm text-muted">{t("accountData")}</p>
-      <button type="button" className="btn-quiet" disabled={busy} onClick={signOut}>{t("signOut")}</button>
       <p role="status" className={msg ? "rounded-2xl bg-sand px-4 py-3 text-sm" : "-mt-4"}>{msg && t(msg)}</p>
       {deleting ? (
         <form className="grid w-full gap-3 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); remove(new FormData(e.currentTarget).get("password")?.toString()); }}>

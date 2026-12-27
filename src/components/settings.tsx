@@ -16,6 +16,7 @@ import { Dial } from "./dial";
 import { RANGES } from "./onboarding";
 import { SettingLink, SettingRow } from "./setting-row";
 import { LangLinks } from "./shell";
+import { SignOut } from "./sign-out";
 import { onTheme, THEME_KEY, ThemeChoice } from "./theme";
 import { Choices, Icon, Skeleton } from "./ui";
 import { Swell } from "./waves";
@@ -118,6 +119,7 @@ function Inner({ s }: { s: State }) {
         <SettingLink icon="mail" title={t("contact")} value={t("ctWrite")} href={`/${lang}/contact`} />
         {user && <SettingRow icon="account" title={t("name")} value={user.name} stamp={user.name} {...at("name")}><NameForm key={user.name} name={user.name} /></SettingRow>}
         {user && <SettingRow icon="lock" title={t("sSignIn")} value={unsaved ? t("syncFailed") : user.email} stamp={user.email} {...at("account")}><AccountActions /></SettingRow>}
+        {user && <li className="setting overflow-clip rounded-[1.75rem] bg-card"><SignOut userId={user.id} className="flex min-h-18 w-full items-center justify-center gap-2.5 px-5 font-semibold text-rose-deep transition-colors hover:bg-blush disabled:opacity-60" /></li>}
         {!session.isPending && !user && <SettingRow icon="lock" title={t("yourData")} value={t("sHere")} stamp={0} {...at("data")}><OwnData push={s.push} /></SettingRow>}
       </Group>
     </div>

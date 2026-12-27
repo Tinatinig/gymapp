@@ -16,7 +16,9 @@ const Alert = ({ error }: { error: Key | null }) => {
   return <p role="alert" className={error ? "rounded-2xl bg-blush px-4 py-3 text-sm" : "hidden"}>{error && t(error)}</p>;
 };
 function ReturnError() {
-  const code = useSearchParams().get("error");
+  const { t } = useApp();
+  const params = useSearchParams(), code = params.get("error");
+  if (!code && params.has("signed-out")) return <p role="status" className="rounded-2xl bg-sage px-4 py-3 text-sm text-sage-ink">{t("signedOut")}</p>;
   return <Alert error={code ? googleError(code) : null} />;
 }
 const GoogleLogo = () => (
