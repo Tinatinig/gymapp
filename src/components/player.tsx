@@ -174,7 +174,7 @@ function Session({ workout: w, exercises, back }: PlayerProps) {
   }
 
   const backHref = back ?? `/${lang}/workouts/${w._id}`;
-  const frame = "fixed inset-0 z-50 overflow-y-auto overscroll-contain text-white transition-colors duration-500 motion-reduce:transition-none";
+  const frame = "day fixed inset-0 z-50 overflow-y-auto overscroll-contain text-white transition-colors duration-500 motion-reduce:transition-none";
   const pad = "px-5 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]";
 
   if (finished) {

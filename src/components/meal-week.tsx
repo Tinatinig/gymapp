@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { photoOf } from "@/lib/media";
 import { MEALS, type MealDay, type MealPlan, type Recipe } from "@/lib/types";
 import { useApp } from "./context";
-import { Conflict, DishSheet, tens, type OpenDish } from "./dish";
+import { Conflict, DishSheet, Macros, tens, type OpenDish } from "./dish";
 import { DishSwap, type SwapFrom } from "./dish-swap";
 import { Food } from "./media";
 import { Notice } from "./ui";
@@ -22,7 +22,7 @@ export function MealWeek({ days, portion, recipes, swap, startDay = 0, goal }: {
   return (
     <>
       <div role="group" aria-label={t("days")} className="grid grid-cols-7 justify-items-center gap-x-1 gap-y-2 sm:flex sm:flex-wrap sm:gap-3">
-        {days.map((_, i) => <button key={i} type="button" aria-pressed={day === i} disabled={busy} aria-label={t("day", { n: i + 1 })} onClick={() => setDay(i)} className="grid h-11 w-full max-w-11 place-items-center rounded-full bg-[#f3efee] font-semibold transition-colors hover:bg-blush aria-pressed:bg-rose aria-pressed:text-white sm:size-12 sm:max-w-none disabled:opacity-60">{i + 1}</button>)}
+        {days.map((_, i) => <button key={i} type="button" aria-pressed={day === i} disabled={busy} aria-label={t("day", { n: i + 1 })} onClick={() => setDay(i)} className="grid h-11 w-full max-w-11 place-items-center rounded-full bg-line/60 font-semibold transition-colors hover:bg-blush aria-pressed:bg-rose aria-pressed:text-on sm:size-12 sm:max-w-none disabled:opacity-60">{i + 1}</button>)}
       </div>
       <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="display text-3xl">{t("day", { n: day + 1 })}</h2>
@@ -33,7 +33,7 @@ export function MealWeek({ days, portion, recipes, swap, startDay = 0, goal }: {
           <li key={`${day}${meal}`} className="py-4">
             <button type="button" aria-haspopup="dialog" onClick={() => setOpen({ r, meal, portion })} className="group grid w-full grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-4 text-left wrap-anywhere sm:grid-cols-[13rem_1fr]">
               <Food id={photoOf(r, meal)} className="aspect-4/3 w-full rounded-2xl" />
-              <span><span className="block text-lg leading-snug font-semibold group-hover:text-rose-deep">{r.title[lang]}</span><span className="block text-sm text-muted">{t(meal)}, {r.minutes} {t("min")}, {tens(r.kcal * portion)} {t("kcal")}</span><Conflict of={r} /></span>
+              <span><span className="block text-lg leading-snug font-semibold group-hover:text-rose-deep">{r.title[lang]}</span><span className="block text-sm text-muted">{t(meal)}, {r.minutes} {t("min")}, {tens(r.kcal * portion)} {t("kcal")}</span><Macros of={r} portion={portion} /><Conflict of={r} /></span>
             </button>
             <div className="ml-[9.5rem] sm:ml-[14rem]"><DishSwap from={swap} day={day} meal={meal} dish={r.title[lang]} onBusy={setBusy} /></div>
           </li>))}

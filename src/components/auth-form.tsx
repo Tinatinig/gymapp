@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Fragment, Suspense, useState } from "react";
 import { authClient, authError, googleError, useSession } from "@/lib/auth-client";
 import type { Key } from "@/lib/i18n";
 import { read } from "@/lib/store";
@@ -83,7 +83,7 @@ export function AuthForm({ mode, google }: { mode: "in" | "up"; google: boolean 
         <label><span className="label">{t("password")}</span><input className="input" name="password" type="password" autoComplete={up ? "new-password" : "current-password"} required minLength={up ? 8 : undefined} maxLength={128} />
           {up && <span className="mt-1 block text-sm text-muted">{t("authPassword")}</span>}</label>
         {/* Google can create an account from the sign-in page too. */}
-        {(up || google) && <p className="text-sm text-muted">{t("signUpData")}</p>}
+        {(up || google) && <p className="text-sm text-muted">{t("signUpData")} {t("signUpAgree")} {(["terms", "privacy", "health"] as const).map((d, i) => <Fragment key={d}>{i > 0 && ", "}<Link className="font-semibold text-rose underline underline-offset-2" href={`/${lang}/legal/${d}`}>{t(`lg_${d}`)}</Link></Fragment>)}.</p>}
         <button className="btn" disabled={busy}>{t(up ? "signUp" : "signIn")}</button>
       </form>
       <p className="mt-5 text-center text-muted">{t(up ? "haveAccount" : "noAccount")} <Link className="inline-flex min-h-11 items-center font-semibold text-rose" href={`/${lang}/${up ? "sign-in" : "sign-up"}`}>{t(up ? "signIn" : "signUp")}</Link></p>

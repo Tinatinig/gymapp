@@ -11,6 +11,8 @@ const paths = {
   progress: "M4 19h16M6 15l4-5 3 3 5-7",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6",
+  admin: "M12 3.5l7 2.5v5.5c0 4.5-2.8 7.5-7 9-4.2-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15.2 10",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z", sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
   swap: "M5 9h13M15 6l3 3-3 3M19 15H6M9 12l-3 3 3 3",
   sound: "M4 10v4h3.5L12 18V6L7.5 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11", mute: "M4 10v4h3.5L12 18V6L7.5 10zM16 10l4 4M20 10l-4 4",
   close: "M6 6l12 12M18 6 6 18", list: "M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01", play: "M8 5.5v13l10.5-6.5z", pause: "M9 6v12M15 6v12", previous: "M18 6.5v11L9.5 12zM6 6.5v11", following: "M6 6.5v11l8.5-5.5zM18 6.5v11",
@@ -24,7 +26,7 @@ export const Icon = ({ name, size = 22 }: { name: keyof typeof paths; size?: num
 export const PageHead = ({ title, text, back, backLabel }: { title: string; text?: string; back?: string; backLabel?: string }) => (
   <header className="mb-7">
     {back && <Link href={back} className="-ml-1 mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="back" size={18} />{backLabel}</Link>}
-    <h1 className="display text-[2rem] sm:text-[2.5rem]">{title}</h1>
+    <h1 className="display text-[2rem] wrap-anywhere max-sm:[:lang(ka)_&]:text-[1.8rem] sm:text-[2.5rem]">{title}</h1>
     {text && <p className="mt-2 max-w-xl text-lg text-muted">{text}</p>}
   </header>
 );

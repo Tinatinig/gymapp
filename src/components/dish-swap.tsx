@@ -8,7 +8,7 @@ import { SWAP_LIMIT, type SwapOption, type SwapRequest } from "@/lib/personal-ty
 import { useStore } from "@/lib/store";
 import { photoOf } from "@/lib/media";
 import { useApp } from "./context";
-import { tens } from "./dish";
+import { Macros, tens } from "./dish";
 import { Food } from "./media";
 import { errorKey, ErrorNote } from "./personal";
 import { Sheet } from "./sheet";
@@ -90,7 +90,7 @@ export function DishSwap({ from, day, meal, dish, onBusy }: { from: SwapFrom; da
               <ul className="mt-4 divide-y divide-line">{(more ? options : options.slice(0, FIRST)).map((o) => (
                 <li key={o.id}><button type="button" onClick={() => send(o.id)} className="group grid w-full grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-4 py-3 text-left wrap-anywhere">
                   <Food id={photoOf({ _id: o.id, photo: o.photo }, meal)} className="aspect-4/3 w-full rounded-xl" />
-                  <span><span className="block leading-snug font-semibold group-hover:text-rose-deep">{o.title[lang]}</span><span className="block text-sm text-muted">{tens(o.kcal)} {t("kcal")}, {t("protein").toLowerCase()} {o.protein} {lang === "ka" ? "გ" : "g"}, {o.minutes} {t("min")}</span></span>
+                  <span><span className="block leading-snug font-semibold group-hover:text-rose-deep">{o.title[lang]}</span><span className="block text-sm text-muted">{tens(o.kcal)} {t("kcal")}, {o.minutes} {t("min")}</span><Macros of={o} /></span>
                 </button></li>))}</ul>
               {!more && options.length > FIRST && <button type="button" className="btn-quiet mt-3 w-full" onClick={() => setMore(true)}>{t("swapMore")}</button>}
             </>}

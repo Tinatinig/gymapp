@@ -16,7 +16,7 @@ export type Choice = { kind: "workout"; choices: WorkoutChoices } | { kind: "mea
 export type PersonalRequest = Choice & { profile: Profile };
 /** PATCH /api/personal: another dish in place of one she does not like. Without `dish` it answers { options: SwapOption[] } and changes nothing.
  *  With it the plan is changed and it answers { id } of her plan. Changing a library plan saves her own copy of it. */
-export type SwapOption = Pick<Recipe, "title" | "kcal" | "protein" | "minutes" | "diet" | "photo"> & { id: string };
+export type SwapOption = Pick<Recipe, "title" | "kcal" | "protein" | "carbs" | "fat" | "minutes" | "diet" | "photo"> & { id: string };
 export type SwapRequest = { dish?: string; source: "personal" | "library"; id: string; day: number; meal: keyof MealDay; profile: Profile };
 /** New plans and new dishes one account can make in 24 hours, against abuse. */
 export const DAILY_LIMIT = 20, SWAP_LIMIT = 50;

@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { login, logout, requireAdmin } from "@/lib/admin";
+import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { estimateMinutes } from "@/lib/duration";
 import { clean, isCollection, SCHEMA, USED_BY, type Refs } from "@/lib/schema";
@@ -8,13 +8,6 @@ import type { CollectionName, Exercise, WorkoutItem } from "@/lib/types";
 
 type Doc = { _id: string; [k: string]: unknown };
 const coll = async (name: CollectionName) => (await db()).collection<Doc>(name);
-
-export async function loginAction(_: string | null, form: FormData) {
-  const error = await login(String(form.get("password") ?? ""));
-  if (error) return error;
-  redirect("/admin");
-}
-export async function logoutAction() { await logout(); redirect("/admin"); }
 
 export async function saveAction(collection: string, id: string | null, input: unknown): Promise<{ errors: string[] }> {
   await requireAdmin();

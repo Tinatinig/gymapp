@@ -28,7 +28,7 @@ export function ProgramCard({ p, first, locked, lang, t }: { p: Program; first?:
   return (
     <Link href={`/${lang}/programs/${p._id}`} className="group block">
       <span className="relative block overflow-hidden rounded-3xl">{first ? <WorkoutPhoto w={first} className="aspect-3/2 transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none" /> : <Cover name={p.type} className="aspect-3/2" />}
-        {locked && <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</span>
+        {locked && <span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</span>
       <span className="display mt-3 block text-xl group-hover:text-rose-deep">{p.title[lang]}</span>
       <span className="block">{p.summary[lang]}</span>
       <span className="block text-sm text-muted">{p.weeks} {t("weeks")}, {t("perWeek", { n: p.week.length })}, {t(p.level).toLowerCase()}</span>

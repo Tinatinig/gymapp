@@ -12,7 +12,7 @@ npm run dev:db    # local MongoDB with starter content; keep it running
 npm run dev       # in a second terminal, http://localhost:3000
 ```
 
-The admin page is at `/admin`. Its password is `ADMIN_PASSWORD` in `.env.local`.
+The admin page is part of the site, at `/en/admin`. The admin sees a link to it in the menu. It lists users with their contact and sign-up details. Only the Google account in `ADMIN_EMAIL` can open it. The country and city are known only for accounts made on Vercel. Content is edited at `/admin/exercises`, `/admin/workouts`, `/admin/programs`, `/admin/recipes` and `/admin/mealPlans`.
 
 | Command | What it does |
 | --- | --- |
@@ -39,11 +39,12 @@ To change settings on the live site later, edit `.env.vercel` (git-ignored) and 
 - **Premium** is a lock without payment. Locked meal plans are never sent to the browser. For locked programs the Workouts page sends the card and the ids of their workouts, which it needs to match her goal and equipment. The weekly plan and phase tips are hidden in the interface only.
 - **Personal plans** (premium, needs an account): `src/lib/personal.ts` makes a workout or a 3 or 7-day meal plan on our own server. It picks from the exercises and recipes in the database by her profile and the choices she taps; no data goes to any other service.
   Diet, allergies, equipment and the exercises allowed around birth are hard rules, tested in `tests/personal.test.ts`. A recipe outside the meal plans is used only when its `meals` field says which meals it suits. An account can make 20 plans and change 50 dishes in 24 hours; changing a library plan saves her own copy of it. Plans are stored in `personal` and removed with the account.
-- **Content** is edited in `/admin`. Starter content is in `src/content`; its Spanish text is in `src/content/es.ts` and is also used for database items saved without Spanish.
+- **Content** is edited at the addresses above. Starter content is in `src/content`; its Spanish text is in `src/content/es.ts` and is also used for database items saved without Spanish.
 
 ## Before a public launch
 
 - Have a qualified professional review the prenatal and postnatal workouts, and a native editor review the Georgian and Spanish texts.
 - Exercise videos, food photos and covers are in `public/media`; sources and licences are in `public/media/SOURCES.md`. `src/lib/media.ts` lists what exists. The exercise clips are our own 3D animations; `scripts/clips` holds their source. Have a trainer review them. The photos in `public/exercises` are only a fallback for exercises without a clip; most show men. Check where they came from before commercial use, or delete them.
 - Connect an email service for password reset and email verification.
-- Add a privacy policy. Cycle data is sensitive health data in many countries.
+- Set `CONTACT_EMAIL` in `src/content/legal.ts` and have a lawyer check the legal pages. Cycle data is sensitive health data in many countries.
+- Add a refunds and cancellation page before Premium is sold.

@@ -22,7 +22,7 @@ function Clip({ id, alt, still, className }: { id: string; alt: string; still: b
   return (
     <button type="button" onClick={toggle} aria-label={alt} aria-pressed={playing} className={`relative block aspect-video w-full overflow-hidden rounded-[1.1rem] bg-blush ${className}`}>
       <video ref={ref} src={`/media/moves/${id}.mp4`} poster={`/media/moves/${id}.jpg`} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} muted loop playsInline preload="none" className="size-full object-cover" />
-      {!playing && <span className="absolute right-1.5 bottom-1.5 grid size-7 place-items-center rounded-full bg-card/90 text-ink"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></span>}
+      {!playing && <span className="absolute right-1.5 bottom-1.5 grid size-7 place-items-center rounded-full day bg-card/90 text-ink"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></span>}
     </button>);
 }
 

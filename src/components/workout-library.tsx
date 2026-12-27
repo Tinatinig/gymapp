@@ -21,7 +21,7 @@ function Featured({ workouts }: { workouts: Workout[] }) {
   const { t, lang, unlocked } = useApp();
   const s = useStore();
   const [, setPrefs] = usePlayerPrefs();
-  const shape = "-mx-4 block overflow-hidden bg-plum sm:mx-0 sm:grid sm:min-h-96 sm:grid-cols-[1fr_1.5fr] sm:rounded-[2rem]";
+  const shape = "day -mx-4 block overflow-hidden bg-plum sm:mx-0 sm:grid sm:min-h-96 sm:grid-cols-[1fr_1.5fr] sm:rounded-[2rem]";
   if (!s) return <div role="status" aria-label={t("loading")} className={`${shape} min-h-[34rem]`} />;
   const date = today(), pick = pickToday(s, workouts, date, unlocked, t, lang);
   const pool = s.profile ? suitable(s.profile, workouts) : workouts.filter((w) => w.type !== "prenatal" && w.type !== "postnatal");
@@ -104,7 +104,7 @@ export function WorkoutLibrary({ workouts, programs }: { workouts: Workout[]; pr
       <section aria-labelledby="singles" className="mt-14">
         <h2 id="singles" className="display text-3xl sm:text-4xl">{t("singles")}</h2>
         <details className="mt-1">
-          <summary className="inline-flex min-h-11 items-center gap-2 font-semibold">{t("filters")}{active > 0 && <span className="grid size-6 place-items-center rounded-full bg-rose text-xs text-white">{active}</span>}<span className="turn"><Icon name="down" size={18} /></span></summary>
+          <summary className="inline-flex min-h-11 items-center gap-2 font-semibold">{t("filters")}{active > 0 && <span className="grid size-6 place-items-center rounded-full bg-rose text-xs text-on">{active}</span>}<span className="turn"><Icon name="down" size={18} /></span></summary>
           <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
             {select("type", TYPES.map(named))}{select("level", LEVELS.map(named))}{select("length", [["short", t("upTo15")], ["long", t("over15")]])}
             {select("equipment", [["none", t("noEquipment")], ...EQUIPMENT.filter((e) => e !== "mat" && e !== "chair").map(named)])}{select("focus", MUSCLES.map(named))}

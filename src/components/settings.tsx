@@ -9,6 +9,7 @@ import { useSession } from "@/lib/auth-client";
 import { AccountCard } from "./account-card";
 import { useApp } from "./context";
 import { LangLinks } from "./shell";
+import { ThemeChoice } from "./theme";
 import { Choices, PageHead, Skeleton } from "./ui";
 
 export function Settings() {
@@ -21,7 +22,7 @@ const Toggle = ({ label, text, on, onChange, children }: { label: string; text?:
   <div className="border-t border-line py-3">
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span><span className="font-semibold">{label}</span>{text && <span className="block text-sm text-muted">{text}</span>}</span>
       <input type="checkbox" role="switch" className="peer sr-only" checked={on} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-[#b9aca8] transition-colors after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-sage-deep peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-rose" /></label>
+      <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-[#b9aca8] dark:bg-[#8a757d] transition-colors after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-card after:transition-transform peer-checked:bg-sage-deep peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-rose" /></label>
     {on && children && <div className="mt-2 flex flex-wrap items-end gap-4">{children}</div>}
   </div>
 );
@@ -75,6 +76,7 @@ function Inner({ s }: { s: State }) {
         <Toggle label={t("r_period")} text={t("r_periodText")} on={r.period.on} onChange={(on) => set("period", { on })} />
         <div className="border-t border-line pt-4"><h3 className="font-semibold">{t("quiet")}</h3><p className="mb-3 text-sm text-muted">{t("quietText")}</p><div className="flex flex-wrap gap-4">{time(t("from"), r.quiet.from, (from) => set("quiet", { from }))}{time(t("to"), r.quiet.to, (to) => set("quiet", { to }))}</div></div>
       </section>
+      <section className="card"><h2 className="mb-3 font-semibold">{t("thTitle")}</h2><ThemeChoice /></section>
       <section className="card"><h2 className="mb-2 font-semibold">{t("language")}</h2><LangLinks className="-mx-3" /></section>
       {!session.isPending && !session.data && <section className="card"><h2 className="font-semibold">{t("yourData")}</h2><p className="mt-1 mb-4 text-sm text-muted">{t("yourDataText")}</p>
         <button className="btn-quiet text-rose-deep" disabled={busy} onClick={() => { if (confirm(t("deleteConfirm"))) run(async () => { if (s.push) await disablePush(); clearAll(); return null; }, "deleteFailed"); }}>{t("deleteAll")}</button></section>}

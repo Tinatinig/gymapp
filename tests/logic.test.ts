@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
+import { isAdminUser } from "../src/lib/admin-access.ts";
+import { themeScript } from "../src/lib/theme.ts";
+import { deviceOf, signupInfo } from "../src/lib/signup.ts";
 import { addDays, isDate, localParts } from "../src/lib/dates.ts";
 import { calories, suitable, weeklyPlan, type Profile } from "../src/lib/plan.ts";
 import { defaultReminders, dueReminders, inQuietHours, type Subscriber } from "../src/lib/reminders.ts";
@@ -291,4 +294,32 @@ test("the weekly gym plan ends sessions with cardio to lose weight and stays wit
   const cardio = (goal: "lose" | "gain") => weeklyPlan({ ...profile, goal, days: 4, equipment: ["machines"] }, workouts).filter((d) => d.workout.type === "machines").map((d) => partsOf(d.workout.items)!.includes("cardio"));
   assert.deepEqual(cardio("lose"), [true, true, true]);
   assert.ok(cardio("gain").length >= 2 && !cardio("gain").includes(true));
+});
+test("only the admin's verified account gets into the admin page", () => {
+  const admin = "boss@example.com", user = (email: string, emailVerified: boolean) => ({ email, emailVerified });
+  assert.equal(isAdminUser(user("boss@example.com", true), admin), true);
+  assert.equal(isAdminUser(user("Boss@Example.com", true), ` ${admin} `), true);
+  // Anyone can sign up with a password and this address.
+  assert.equal(isAdminUser(user("boss@example.com", false), admin), false);
+  assert.equal(isAdminUser(user("other@example.com", true), admin), false);
+  assert.equal(isAdminUser(null, admin), false);
+  for (const unset of [undefined, "", " "]) assert.equal(isAdminUser(user("", true), unset), false);
+});
+test("sign-up details come from the request", () => {
+  const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1";
+  assert.deepEqual(signupInfo(new Headers({ "x-vercel-ip-country": "GE", "x-vercel-ip-city": "S%C3%A3o%20Paulo", "user-agent": phone })), { signupCountry: "GE", signupCity: "São Paulo", signupDevice: "iPhone, Safari" });
+  assert.deepEqual(signupInfo(new Headers({ "x-vercel-ip-country": "<b>", "x-vercel-ip-city": "%E0" })), { signupCity: "%E0" });
+  assert.deepEqual(signupInfo(undefined), {});
+  assert.equal(deviceOf("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0"), "Windows, Edge");
+  assert.equal(deviceOf("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 Instagram 390.0"), "Android, Instagram");
+});
+test("the saved theme wins, otherwise the device decides", () => {
+  const shown = (saved: string | null, deviceDark: boolean) => {
+    const documentElement = { dataset: {} as Record<string, string> }, on = () => {};
+    const window = {}, document = { documentElement, querySelectorAll: () => [], addEventListener: on };
+    new Function("window", "document", "matchMedia", "localStorage", "dispatchEvent", "addEventListener", themeScript)(
+      window, document, () => ({ matches: deviceDark, addEventListener: on }), { getItem: () => saved }, on, on);
+    return documentElement.dataset.theme;
+  };
+  assert.deepEqual([shown("dark", false), shown("light", true), shown("auto", true), shown(null, true), shown(null, false)], ["dark", "light", "dark", "dark", "light"]);
 });

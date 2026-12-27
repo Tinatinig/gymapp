@@ -1,24 +1,12 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
-import { deleteAction, loginAction, saveAction } from "@/app/admin/actions";
+import { useState, useTransition } from "react";
+import { deleteAction, saveAction } from "@/app/admin/actions";
 import { SCHEMA, type Field } from "@/lib/schema";
 import { LANG_NAMES } from "@/lib/i18n";
 import type { CollectionName, Lang } from "@/lib/types";
 
 type Rec = Record<string, unknown>;
 type Options = Record<string, [string, string][]>;
-
-export function LoginForm() {
-  const [error, action, pending] = useActionState(loginAction, null);
-  return (
-    <form action={action} className="card mx-auto mt-16 grid max-w-sm gap-4">
-      <h1 className="display text-2xl">Admin</h1>
-      <label><span className="label">Password</span><input className="input" type="password" name="password" autoComplete="current-password" required /></label>
-      {error && <p role="alert" className="text-sm text-rose-deep">{error}</p>}
-      <button className="btn" disabled={pending}>Sign in</button>
-    </form>
-  );
-}
 
 function blank(f: Field): unknown {
   switch (f.kind) {

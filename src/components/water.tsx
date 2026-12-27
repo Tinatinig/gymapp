@@ -7,7 +7,7 @@ import { update, useStore, useToday, type State } from "@/lib/store";
 import { useApp } from "./context";
 import { Sheet } from "./sheet";
 import { Icon } from "./ui";
-import { WATER_CARD, WaterGlass } from "./water-glass";
+import { WaterGlass } from "./water-glass";
 
 const MAX_ML = 30 * GLASS_ML;
 /** Water is stored in glasses, so other amounts become part of a glass. */
@@ -27,7 +27,7 @@ export function WaterBars({ s, end, day, onPick }: { s: State; end: string; day?
         {days.map((d) => { const ml = toMl(s.water[d]), on = d === day; return (
           <li key={d}>
             <button type="button" aria-pressed={day === undefined ? undefined : on} aria-label={`${formatDate(d, lang)}: ${ml} ${t("ml")}`} onClick={() => onPick(d)} className={`group w-full rounded-xl pb-1 ${on ? "font-semibold text-ink" : "hover:text-ink"}`}>
-              <span className="flex h-36 flex-col items-center justify-end border-b border-line"><span className="relative z-10 bg-white px-0.5 text-xs leading-4 tabular-nums">{ml || ""}</span><span className={`w-full max-w-8 rounded-t-lg transition-[height] duration-500 ease-out motion-reduce:transition-none ${on ? "bg-water-deep" : "bg-water group-hover:bg-water-deep"}`} style={{ height: `${(ml / top) * 100}%` }} /></span>
+              <span className="flex h-36 flex-col items-center justify-end border-b border-line"><span className="relative z-10 bg-card px-0.5 text-xs leading-4 tabular-nums">{ml || ""}</span><span className={`w-full max-w-8 rounded-t-lg transition-[height] duration-500 ease-out motion-reduce:transition-none ${on ? "bg-water-deep" : "bg-water group-hover:bg-water-deep"}`} style={{ height: `${(ml / top) * 100}%` }} /></span>
               <span className="mt-1.5 block">{dayName(weekday(d), lang)}</span>
             </button>
           </li>); })}
@@ -72,7 +72,7 @@ export function WaterSheet({ start, onClose }: { start: string; onClose: () => v
             save(day, (v) => (less ? v - n : v + n));
           }}>
             <label className="col-span-2"><span className="label">{t("amountMl")}</span><input className="input" name="ml" type="number" inputMode="numeric" min={1} max={MAX_ML} step={1} defaultValue={200} required /></label>
-            <button className="btn bg-water-deep! hover:bg-[#2c5a70]!">{t("addAmount")}</button>
+            <button className="btn bg-water-deep! hover:bg-water-dark!">{t("addAmount")}</button>
             <button data-less className="btn-quiet" disabled={!ml}>{t("takeAway")}</button>
           </form>
         </section>
@@ -96,16 +96,16 @@ export function WaterCard({ s, date, wide }: { s: State; date: string; /** Fills
   // Water changed elsewhere since then must not be overwritten.
   const canUndo = before?.date === date && before.after === ml;
   return (
-    <section className={`overflow-hidden rounded-[2rem] p-5 **:focus-visible:outline-ink sm:p-6 ${wide ? "md:p-10" : "max-md:-order-1"}`} style={{ background: WATER_CARD }} aria-labelledby="water-h">
+    <section className={`overflow-hidden rounded-[2rem] bg-water-card p-5 **:focus-visible:outline-ink sm:p-6 ${wide ? "md:p-10" : "max-md:-order-1"}`} aria-labelledby="water-h">
       <div className={`grid grid-cols-[1fr_1.2fr] gap-x-1 ${wide ? "md:grid-cols-2 md:gap-x-10" : ""}`}>
         <div className="flex min-w-0 flex-col">
           <h2 id="water-h" className={wide ? "display text-2xl md:text-4xl" : "text-lg font-semibold"}>{t("water")}</h2>
           <div aria-live="polite">
             <p className="mt-1"><span className={`display block tabular-nums ${wide ? "text-6xl md:text-8xl" : "text-6xl"}`}>{ml}</span> <span className="text-lg">{t("ofMl", { n: goal })}</span></p>
-            <p className="mt-1 flex items-center gap-2 font-medium">{full ? <><span onAnimationEnd={() => setJustFull(false)} className={`grid size-7 shrink-0 place-items-center rounded-full bg-water-deep text-white ${justFull ? "goal-in" : ""}`}><Icon name="check" size={18} /></span>{t("waterDone")}</> : t("waterLeft", { n: goal - ml })}</p>
+            <p className="mt-1 flex items-center gap-2 font-medium">{full ? <><span onAnimationEnd={() => setJustFull(false)} className={`grid size-7 shrink-0 place-items-center rounded-full bg-water-deep text-on ${justFull ? "goal-in" : ""}`}><Icon name="check" size={18} /></span>{t("waterDone")}</> : t("waterLeft", { n: goal - ml })}</p>
           </div>
           <div className={`mt-auto grid gap-2 pt-5 ${wide ? "md:max-w-sm md:grid-cols-2" : ""}`}>
-            {[1, 2].map((n) => <button key={n} className={`min-h-13! px-3! whitespace-nowrap ${n === 1 ? "btn bg-water-deep! hover:bg-[#2c5a70]!" : "btn-quiet border-transparent!"}`} aria-label={t("addMl", { n: n * GLASS_ML })} onClick={() => add(n * GLASS_ML)}><Icon name="plus" size={18} />{n * GLASS_ML} {t("ml")}</button>)}
+            {[1, 2].map((n) => <button key={n} className={`min-h-13! px-3! whitespace-nowrap ${n === 1 ? "btn bg-water-deep! hover:bg-water-dark!" : "btn-quiet border-transparent!"}`} aria-label={t("addMl", { n: n * GLASS_ML })} onClick={() => add(n * GLASS_ML)}><Icon name="plus" size={18} />{n * GLASS_ML} {t("ml")}</button>)}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-5 text-sm font-semibold">
             <button className="min-h-11 underline underline-offset-4" aria-haspopup="dialog" onClick={history}>{t("otherAmount")}</button>
@@ -114,8 +114,8 @@ export function WaterCard({ s, date, wide }: { s: State; date: string; /** Fills
         </div>
         <WaterGlass fill={ml / goal} className={`h-72 self-center ${wide ? "md:h-[28rem]" : ""}`} />
       </div>
-      <button className={`-mx-2 mt-2 grid w-[calc(100%+1rem)] grid-cols-7 rounded-2xl px-2 py-2 text-center text-xs hover:bg-white/50 ${wide ? "md:max-w-md" : ""}`} aria-haspopup="dialog" aria-label={t("waterHistory")} onClick={history}>
-        {weekTo(date).map((d) => <span key={d} className={d === date ? "font-semibold" : ""}><span className="mx-auto flex h-7 w-5 items-end overflow-hidden rounded-t-sm rounded-b-md border-2 border-water-deep bg-white"><span className="w-full bg-water-deep" style={{ height: `${Math.min(100, (toMl(s.water[d]) / goal) * 100)}%` }} /></span><span className="mt-1 block">{dayName(weekday(d), lang)}</span></span>)}
+      <button className={`-mx-2 mt-2 grid w-[calc(100%+1rem)] grid-cols-7 rounded-2xl px-2 py-2 text-center text-xs hover:bg-card/50 ${wide ? "md:max-w-md" : ""}`} aria-haspopup="dialog" aria-label={t("waterHistory")} onClick={history}>
+        {weekTo(date).map((d) => <span key={d} className={d === date ? "font-semibold" : ""}><span className="mx-auto flex h-7 w-5 items-end overflow-hidden rounded-t-sm rounded-b-md border-2 border-water-deep bg-card"><span className="w-full bg-water-deep" style={{ height: `${Math.min(100, (toMl(s.water[d]) / goal) * 100)}%` }} /></span><span className="mt-1 block">{dayName(weekday(d), lang)}</span></span>)}
       </button>
       {open && <WaterSheet start={date} onClose={() => setOpen(false)} />}
     </section>

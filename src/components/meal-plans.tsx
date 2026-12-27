@@ -8,7 +8,7 @@ import { calories, type Profile } from "@/lib/plan";
 import { useStore } from "@/lib/store";
 import { MEALS, type Meal, type Recipe } from "@/lib/types";
 import { useApp } from "./context";
-import { Conflict, DishCard, DishSheet, inDiet, type OpenDish } from "./dish";
+import { Conflict, DishCard, DishSheet, inDiet, Macros, tens, type OpenDish } from "./dish";
 import { Food } from "./media";
 import { Icon } from "./ui";
 
@@ -21,7 +21,7 @@ const fits = (p: PlanCard, profile: Profile) =>
 function Featured({ dishes, onOpen }: { dishes: Dish[]; onOpen: (d: OpenDish) => void }) {
   const { t, lang } = useApp();
   const s = useStore();
-  const shape = "-mx-4 overflow-hidden bg-plum sm:mx-0 sm:grid sm:min-h-96 sm:grid-cols-[1fr_1.5fr] sm:rounded-[2rem]";
+  const shape = "day -mx-4 overflow-hidden bg-plum sm:mx-0 sm:grid sm:min-h-96 sm:grid-cols-[1fr_1.5fr] sm:rounded-[2rem]";
   if (!s) return <div role="status" aria-label={t("loading")} className={`${shape} min-h-[32rem]`} />;
   const hour = new Date().getHours(), meal: Meal = hour < 11 ? "breakfast" : hour < 16 ? "lunch" : "dinner";
   const pool = dishes.filter((d) => !d.locked && FOOD.has(d.r._id) && d.meals.includes(meal) && suits(d.r, s.profile));
@@ -32,7 +32,8 @@ function Featured({ dishes, onOpen }: { dishes: Dish[]; onOpen: (d: OpenDish) =>
       <Food eager id={photoOf(r, meal)} className="aspect-4/3 max-h-[38dvh] w-full sm:order-last sm:aspect-auto sm:h-full sm:max-h-none" />
       <div className="@container grid content-center gap-2 p-5 pb-7 sm:p-8">
         <h2 id="featured" className="display plum-title wrap-anywhere">{r.title[lang]}</h2>
-        <p className="font-semibold">{t(meal)}, {r.minutes} {t("min")}</p>
+        <p className="font-semibold">{t(meal)}, {r.minutes} {t("min")}, {tens(r.kcal)} {t("kcal")}</p>
+        <Macros of={r} className="" />
         <button type="button" aria-haspopup="dialog" onClick={() => onOpen({ r, meal, portion: 1 })} className="btn mt-2 min-h-13! justify-self-start bg-white! px-8! text-ink!">{t("seeRecipe")}</button>
       </div>
     </section>
@@ -80,7 +81,7 @@ export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[]
         <div className="mt-5 grid gap-x-4 gap-y-8 sm:grid-cols-2">
           {shown.map((p) => (
             <Link key={p._id} href={`/${lang}/meals/${p._id}`} className="group block">
-              <span className="relative block overflow-hidden rounded-3xl"><Food id={p.photo} className="aspect-3/2 w-full transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none" />{p.premium && !unlocked && <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</span>
+              <span className="relative block overflow-hidden rounded-3xl"><Food id={p.photo} className="aspect-3/2 w-full transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none" />{p.premium && !unlocked && <span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</span>
               <span className="display mt-3 block text-2xl group-hover:text-rose-deep">{p.title[lang]}</span>
               <span className="block">{p.summary[lang]}</span>
               <span className="block text-sm text-muted">{p.diet !== "any" && `${t(p.diet)}. `}{t(p.goal)}, {t("perDay", { n: p.kcal })}</span>

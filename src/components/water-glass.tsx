@@ -1,8 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-
-/** Colour of the card behind the glass. The canvas paints it too, so its edges cannot be seen. */
-export const WATER_CARD = "#e6f1f5";
+import { isDark } from "@/lib/theme";
 
 const VERTEX = "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }";
 
@@ -10,9 +8,11 @@ const VERTEX = "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }
 const FRAGMENT = `
 precision highp float;
 uniform vec2 size, slosh, look;
-uniform float time, level, ripple;
+uniform float time, level, ripple, dark;
 uniform vec2 stream; // lowest and highest point of the falling water
-const vec3 CARD = vec3(.902, .945, .961);
+// The colour of the card behind the glass, --color-water-card, so the edges of the canvas cannot be seen.
+#define CARD mix(vec3(.902, .945, .961), vec3(.102, .169, .204), dark)
+#define LAMP mix(1., .62, dark)
 
 float cup(vec3 p, float inset, float low, float high, float round) {
   vec2 q = vec2(length(p.xz), p.y - (low + high) * .5);
@@ -45,14 +45,14 @@ vec3 normal(vec3 p) {
 // A bright studio: white windows at both sides, darker far edges that draw the outline of the glass.
 vec3 room(vec3 o, vec3 r) {
   vec3 c = CARD;
-  c = mix(c, vec3(.47, .66, .75), .75 * smoothstep(.45, .95, abs(r.x)));
-  c = mix(c, vec3(1.), (1. - smoothstep(.0, .10, abs(r.x + .52) - .10)) * smoothstep(-.3, .1, r.y) * .9);
-  c = mix(c, vec3(1.), (1. - smoothstep(.0, .06, abs(r.x - .66) - .04)) * .8);
-  c = mix(c, vec3(1.), smoothstep(.55, .95, r.y) * .8);
+  c = mix(c, mix(vec3(.47, .66, .75), vec3(.36, .56, .66), dark), .75 * smoothstep(.45, .95, abs(r.x)));
+  c = mix(c, vec3(1.), LAMP * (1. - smoothstep(.0, .10, abs(r.x + .52) - .10)) * smoothstep(-.3, .1, r.y) * .9);
+  c = mix(c, vec3(1.), LAMP * (1. - smoothstep(.0, .06, abs(r.x - .66) - .04)) * .8);
+  c = mix(c, vec3(1.), LAMP * smoothstep(.55, .95, r.y) * .8);
   if (r.y < -.02) {
     vec2 q = (o + r * ((-1.12 - o.y) / r.y)).xz - vec2(.12, .05);
     float d = length(q * vec2(1., .8));
-    c = mix(c, vec3(.45, .63, .72), .5 * exp(-d * d * 3.4));
+    c = mix(c, mix(vec3(.45, .63, .72), vec3(.03, .06, .08), dark), .5 * exp(-d * d * 3.4));
     c += vec3(.05, .09, .10) * smoothstep(-1.1, .8, level) * exp(-dot(q - vec2(.25, .3), q - vec2(.25, .3)) * 7.);
   }
   return c;
@@ -74,6 +74,8 @@ vec3 trace(vec2 point) {
       t += d * .92;
       if (t > 4.2) break;
     }
+    // In the dark, water has to shine by itself or it would vanish.
+    if (now > 1.3 && now < 1.4) color += dark * light * (1. - exp(-t * 1.1)) * vec3(.16, .46, .62);
     if (now > 1.3 && now < 1.4) light *= exp(-t * vec3(.66, .19, .10));
     if (now > 1.4) light *= exp(-t * vec3(.16, .05, .04));
     if (!found) break;
@@ -141,7 +143,7 @@ export function WaterGlass({ fill, className = "" }: { fill: number; className?:
     const at = gl && setUp(gl);
     // No 3D on this device: the simple glass below takes over.
     if (!el || !gl || !at) { const id = setTimeout(() => setFlat(true)); return () => clearTimeout(id); }
-    const u = Object.fromEntries(["size", "slosh", "look", "time", "level", "ripple", "stream"].map((n) => [n, at(n)]));
+    const u = Object.fromEntries(["size", "slosh", "look", "time", "level", "ripple", "stream", "dark"].map((n) => [n, at(n)]));
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     let level = heightOf(first.current), target = level, speed = 0, ripple = 0, pour = 9, time = 0, last = 0, frame = 0, seen = false, slow = 0, quality = 2;
     const tilt = [0, 0], tiltSpeed = [0, 0], look = [0, 0], aim = [0, 0];
@@ -153,7 +155,7 @@ export function WaterGlass({ fill, className = "" }: { fill: number; className?:
       // The stream falls for a quarter of a second, runs, then its end falls too.
       const bottom = Math.max(level - 0.05, 3 - pour * 16), top = pour < 0.75 ? 3 : 3 - (pour - 0.75) * 16;
       gl.uniform2f(u.size, w, h); gl.uniform2f(u.slosh, tilt[0], tilt[1]); gl.uniform2f(u.look, look[0], look[1]);
-      gl.uniform1f(u.time, time); gl.uniform1f(u.level, level); gl.uniform1f(u.ripple, ripple); gl.uniform2f(u.stream, bottom, top);
+      gl.uniform1f(u.time, time); gl.uniform1f(u.level, level); gl.uniform1f(u.ripple, ripple); gl.uniform1f(u.dark, isDark() ? 1 : 0); gl.uniform2f(u.stream, bottom, top);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     const step = (now: number) => {
@@ -194,18 +196,18 @@ export function WaterGlass({ fill, className = "" }: { fill: number; className?:
     const resize = new ResizeObserver(draw);
     watch.observe(el); resize.observe(el);
     el.addEventListener("pointermove", move); el.addEventListener("pointerleave", leave); el.addEventListener("webglcontextlost", lost);
-    document.addEventListener("visibilitychange", play); still.addEventListener("change", play);
+    document.addEventListener("visibilitychange", play); window.addEventListener("themechange", play); still.addEventListener("change", play);
     return () => {
       cancelAnimationFrame(frame); watch.disconnect(); resize.disconnect(); change.current = null;
       el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); el.removeEventListener("webglcontextlost", lost);
-      document.removeEventListener("visibilitychange", play); still.removeEventListener("change", play);
+      document.removeEventListener("visibilitychange", play); window.removeEventListener("themechange", play); still.removeEventListener("change", play);
     };
   }, []);
   useEffect(() => { first.current = fill; change.current?.(fill); }, [fill]);
 
   return (
     <div aria-hidden="true" className={`grid place-items-center ${className}`}>
-      {flat ? <span className="flex h-4/5 w-3/5 items-end overflow-hidden rounded-t-lg rounded-b-3xl border-4 border-white bg-white/40"><span className="w-full bg-water transition-[height] duration-700" style={{ height: `${Math.min(1, fill) * 90}%` }} /></span>
+      {flat ? <span className="flex h-4/5 w-3/5 items-end overflow-hidden rounded-t-lg rounded-b-3xl border-4 border-card bg-card/40"><span className="w-full bg-water transition-[height] duration-700" style={{ height: `${Math.min(1, fill) * 90}%` }} /></span>
         : <canvas ref={canvas} className="size-full touch-pan-y" />}
     </div>
   );

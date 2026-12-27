@@ -1,7 +1,10 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { customSession } from "better-auth/plugins";
+import { isAdminUser } from "./admin-access";
 import { db, personalCol, userStateCol } from "./db";
+import { signupInfo } from "./signup";
 
 const https = (host?: string) => (host ? `https://${host}` : undefined);
 
@@ -21,7 +24,18 @@ async function create() {
     account: { encryptOAuthTokens: true },
     // Serverless instances do not share memory, so attempts are counted in the database.
     rateLimit: { storage: "database" },
+    // Tells the browser whether to show the admin link. The page checks again on the server.
+    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: isAdminUser(user, process.env.ADMIN_EMAIL) }, session }))],
+    databaseHooks: { user: { create: { before: async (user, ctx) => ({ data: { ...user, ...signupInfo(ctx?.headers) } }) } } },
     user: {
+      // For the admin page. Set by the server only, never by the browser.
+      additionalFields: {
+        signupCountry: { type: "string", required: false, input: false, returned: false },
+        signupCity: { type: "string", required: false, input: false, returned: false },
+        signupDevice: { type: "string", required: false, input: false, returned: false },
+        // Nothing sets it yet. Payments will, once Premium is sold.
+        premium: { type: "boolean", required: false, input: false },
+      },
       deleteUser: {
         enabled: true,
         // Health data goes first: if this fails, the account stays and she can try again.

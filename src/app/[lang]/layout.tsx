@@ -7,6 +7,7 @@ import { PushSync } from "@/components/push-sync";
 import { Shell } from "@/components/shell";
 import { premiumUnlocked } from "@/lib/content";
 import { APP_NAME, isLang, LANGS, translator } from "@/lib/i18n";
+import { themeScript } from "@/lib/theme";
 import "../globals.css";
 
 const sans = Google_Sans({ subsets: ["georgian", "latin"], variable: "--font-google-sans", adjustFontFallback: false });
@@ -28,7 +29,8 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   return (
-    <html lang={lang} className={`${sans.variable} antialiased`}>
+    <html lang={lang} className={`${sans.variable} antialiased`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <AppContext lang={lang} unlocked={premiumUnlocked()}>
           <Shell>{children}</Shell>

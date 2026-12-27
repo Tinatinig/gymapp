@@ -30,7 +30,7 @@ function Welcome({ s, date, workouts, programs, dishes, dishCount }: WelcomeCont
   return (
     <>
       <section>
-        <div className="hero -mx-4 -mt-4 bg-sky md:mx-0 md:mt-0">
+        <div className="hero day -mx-4 -mt-4 bg-sky md:mx-0 md:mt-0">
           <div className="hero-stage">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/media/cover/hero.webp" alt="" fetchPriority="high" />
@@ -118,7 +118,7 @@ export function Today({ workouts, welcome }: { workouts: Workout[]; welcome: Wel
           <ol className="mt-1 grid grid-cols-7 gap-1 text-center text-xs text-muted">
             {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => {
               const hit = s.logs.some((l) => l.date === d);
-              return <li key={d} aria-label={`${formatDate(d, lang)}${hit ? `, ${t("doneToday").toLowerCase()}` : ""}`} aria-current={d === date ? "date" : undefined}>{dayName(weekday(d), lang)}<span className={`mx-auto mt-1 grid aspect-square w-full max-w-10 place-items-center rounded-full text-sm ${hit ? "bg-sage-deep text-white" : d === date ? "border-2 border-ink font-semibold text-ink" : "bg-line/60"}`}>{hit ? <Icon name="check" size={18} /> : +d.slice(8)}</span></li>;
+              return <li key={d} aria-label={`${formatDate(d, lang)}${hit ? `, ${t("doneToday").toLowerCase()}` : ""}`} aria-current={d === date ? "date" : undefined}>{dayName(weekday(d), lang)}<span className={`mx-auto mt-1 grid aspect-square w-full max-w-10 place-items-center rounded-full text-sm ${hit ? "bg-sage-deep text-on" : d === date ? "border-2 border-ink font-semibold text-ink" : "bg-line/60"}`}>{hit ? <Icon name="check" size={18} /> : +d.slice(8)}</span></li>;
             })}
           </ol>
         </section>

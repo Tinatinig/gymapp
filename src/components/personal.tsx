@@ -88,7 +88,7 @@ function Suggested({ s, p, programs, workouts, make, busy }: { s: State; p: Prof
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         {([["workout", "sugWorkout", workout], ["meals", "sugMeals", meals]] as const).map(([kind, title, choices]) => (
           <section key={kind} className="flex flex-col overflow-hidden rounded-[2rem] bg-card">
-            <div className="relative"><Picture kind={kind} className="h-44 w-full" />{!make && <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</div>
+            <div className="relative"><Picture kind={kind} className="h-44 w-full" />{!make && <span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</div>
             <div className="flex flex-1 flex-col items-start gap-4 p-5"><h3 className="display text-xl">{t(title)}</h3>
               <ul className="flex flex-wrap gap-1.5">{tags[kind].map((o) => <li key={o} className="tag">{o}</li>)}</ul>
               {make && <button type="button" className="btn mt-auto" disabled={busy} onClick={() => make({ kind, choices } as Choice)}>{t("sugMake")}</button>}</div>
@@ -112,7 +112,7 @@ function Preview() {
       <div className="grid gap-5 sm:grid-cols-2">
         {KINDS.map(([kind, title, text]) => (
           <section key={kind} className="overflow-hidden rounded-[2rem] bg-card">
-            <div className="relative"><Picture kind={kind} className="h-48 w-full" /><span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span></div>
+            <div className="relative"><Picture kind={kind} className="h-48 w-full" /><span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span></div>
             <div className="p-5"><h2 className="display text-2xl">{t(title)}</h2><p className="mt-1">{t(text)}</p>
               <ul className="mt-4 flex flex-wrap gap-1.5">{offers[kind].map((o) => <li key={o} className="tag">{o}</li>)}</ul></div>
           </section>))}

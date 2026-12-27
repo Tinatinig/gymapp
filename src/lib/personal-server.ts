@@ -51,7 +51,7 @@ export async function swapDish(userId: string, { source, id, day, meal, profile,
   if (!pick) {
     const options = swapOptions(profile, wish, await library(), plan, day, meal, Math.random);
     // The page shows a library plan in its own portion.
-    return options.length ? { options: options.map(({ _id, title, kcal, protein, minutes, diet, photo }) => ({ id: _id, title, kcal: Math.round(kcal * portion), protein: Math.round(protein * portion), minutes, diet, photo })) } : { error: "few" };
+    return options.length ? { options: options.map(({ _id, title, kcal, protein, carbs, fat, minutes, diet, photo }) => ({ id: _id, title, kcal: Math.round(kcal * portion), protein: Math.round(protein * portion), carbs: Math.round(carbs * portion), fat: Math.round(fat * portion), minutes, diet, photo })) } : { error: "few" };
   }
   const swap = crypto.randomUUID();
   const dish = swapFor(profile, wish, await library(), plan, day, meal, swap, Math.random, pick);

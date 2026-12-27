@@ -36,14 +36,14 @@ function WeightChart({ data }: { data: { date: string; kg: number }[] }) {
   return (
     <div ref={measure} className="min-w-0"><svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y" role="img" aria-label={`${t("weight")}: ${pts.at(-1)!.kg} ${t("kg")}`}
       onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width) * W; setHover(pts.reduce((m, p, i) => Math.abs(p.x - x) < Math.abs(pts[m].x - x) ? i : m, 0)); }} onPointerLeave={() => setHover(null)}>
-      {[lo, (lo + hi) / 2, hi].map((v) => { const y = T + ((hi - v) / (hi - lo)) * (H - T - B); return <g key={v}><line x1={L} x2={W - R} y1={y} y2={y} stroke="#e7dfdc" /><text x={L - 8} y={y + 4} textAnchor="end" fontSize="12" fill="#6f6166">{v}</text></g>; })}
-      <line x1={cur.x} x2={cur.x} y1={T} y2={H - B} stroke="#cfc3bf" />
-      <polygon points={`${pts[0].x},${H - B} ${pts.map((p) => `${p.x},${p.y}`).join(" ")} ${pts.at(-1)!.x},${H - B}`} fill="#f3dfdb" opacity=".55" />
-      <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#9a4548" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={cur.x} cy={cur.y} r="5" fill="#9a4548" stroke="#fff" strokeWidth="2" />
-      <text x={Math.min(W - 90, Math.max(L + 60, cur.x))} y="14" textAnchor="middle" fontSize="13" fontWeight="600" fill="#2b2327">{cur.kg} {t("kg")}, {formatDate(cur.date, lang)}</text>
-      <text x={L} y={H - 6} fontSize="12" fill="#6f6166">{formatDate(data[0].date, lang)}</text>
-      {data.length > 1 && <text x={W - R} y={H - 6} textAnchor="end" fontSize="12" fill="#6f6166">{formatDate(data.at(-1)!.date, lang)}</text>}
+      {[lo, (lo + hi) / 2, hi].map((v) => { const y = T + ((hi - v) / (hi - lo)) * (H - T - B); return <g key={v}><line x1={L} x2={W - R} y1={y} y2={y} className="stroke-line" /><text x={L - 8} y={y + 4} textAnchor="end" fontSize="12" className="fill-muted">{v}</text></g>; })}
+      <line x1={cur.x} x2={cur.x} y1={T} y2={H - B} className="stroke-edge" />
+      <polygon points={`${pts[0].x},${H - B} ${pts.map((p) => `${p.x},${p.y}`).join(" ")} ${pts.at(-1)!.x},${H - B}`} className="fill-blush" opacity=".55" />
+      <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" className="stroke-rose" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={cur.x} cy={cur.y} r="5" className="fill-rose stroke-studio" strokeWidth="2" />
+      <text x={Math.min(W - 90, Math.max(L + 60, cur.x))} y="14" textAnchor="middle" fontSize="13" fontWeight="600" className="fill-ink">{cur.kg} {t("kg")}, {formatDate(cur.date, lang)}</text>
+      <text x={L} y={H - 6} fontSize="12" className="fill-muted">{formatDate(data[0].date, lang)}</text>
+      {data.length > 1 && <text x={W - R} y={H - 6} textAnchor="end" fontSize="12" className="fill-muted">{formatDate(data.at(-1)!.date, lang)}</text>}
     </svg></div>
   );
 }
@@ -83,7 +83,7 @@ function ThisWeek({ s, now }: { s: State; now: string }) {
   const facts = [streak > 1 ? [t("streak"), streak] : [t("activeWeeks"), new Set(dates.map(mondayOf)).size], [t("total"), s.logs.length], [t("minutesTotal"), s.logs.reduce((a, l) => a + l.minutes, 0)]] as const;
   return (
     <section aria-labelledby="week-h">
-      <div className="-mx-4 grid items-center gap-x-10 gap-y-6 bg-plum px-5 py-7 text-white sm:mx-0 sm:rounded-[2rem] sm:p-9 md:grid-cols-2">
+      <div className="day -mx-4 grid items-center gap-x-10 gap-y-6 bg-plum px-5 py-7 text-white sm:mx-0 sm:rounded-[2rem] sm:p-9 md:grid-cols-2">
         <div><h2 id="week-h" className="display text-3xl sm:text-4xl">{logs.length ? t("weekGoal", { n: logs.length, goal }) : t("weekFresh")}</h2><p className="mt-1.5 text-lg text-white/85">{!started ? t("noMinutes") : logs.length >= goal ? t("weekDone") : t("weekLeft", { n: goal - logs.length })}</p>{!started && <Link href={`/${lang}/workouts`} className="btn mt-5 bg-white! text-ink! hover:bg-blush!">{t("browseFirst")}</Link>}</div>
         <ol className="grid grid-cols-7 gap-1.5 text-center text-sm text-white/85">{Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => { const hit = logs.some((l) => l.date === d); return (
           <li key={d} aria-current={d === now ? "date" : undefined} aria-label={`${formatDate(d, lang)}${hit ? `, ${t("doneToday").toLowerCase()}` : ""}`}>{dayName(weekday(d), lang)}
@@ -109,7 +109,7 @@ function Rhythm({ s, now }: { s: State; now: string }) {
       <p aria-live="polite" className="mb-4 text-lg"><span className="font-semibold">{title(week)}</span><span className="block text-base text-muted">{says(week)}</span></p>
       <div className="relative">
         <ol className="grid grid-cols-8 gap-1.5 sm:grid-cols-12 sm:gap-2">{weeks.map((w, i) => <li key={w.monday} className={i < 4 ? "max-sm:hidden" : ""}><button type="button" aria-pressed={w === week} aria-label={`${title(w)}. ${says(w)}`} onClick={() => setPicked(w.monday)} className="group flex h-44 w-full items-end justify-center border-b border-line">
-          <span className={`w-full max-w-10 rounded-t-lg transition-[height] duration-500 ease-out motion-reduce:transition-none ${w === week ? "bg-rose" : "bg-[#c17d89] group-hover:bg-rose/70"}`} style={{ height: `${(w[metric] / top) * 100}%` }} /></button></li>)}</ol>
+          <span className={`w-full max-w-10 rounded-t-lg transition-[height] duration-500 ease-out motion-reduce:transition-none ${w === week ? "bg-rose" : "bg-rose/60 group-hover:bg-rose/80"}`} style={{ height: `${(w[metric] / top) * 100}%` }} /></button></li>)}</ol>
         {metric === "count" && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-ink/40" style={{ bottom: `${(goal / top) * 100}%` }} />}
       </div>
       <p className="mt-2 flex justify-between text-sm text-muted"><span className="max-sm:hidden">{formatDate(weeks[0].monday, lang)}</span><span className="sm:hidden">{formatDate(weeks[4].monday, lang)}</span><span>{t("thisWeek")}</span></p>
@@ -144,7 +144,7 @@ function Month({ s, now }: { s: State; now: string }) {
           <div className="grid grid-cols-7 gap-1 text-center text-sm text-muted" aria-hidden="true">{[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d} className="py-1">{dayName(d, lang)}</span>)}</div>
           <div className="grid grid-cols-7 gap-1">{Array.from({ length: count }, (_, i) => addDays(first, i)).map((d, i) => {
             const style = i ? undefined : { gridColumnStart: ((weekday(d) + 6) % 7) + 1 }, look = `mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-full ${d === now ? "underline underline-offset-4 font-bold" : ""}`;
-            return days.has(d) ? <button key={d} type="button" style={style} aria-pressed={d === picked} aria-label={`${formatDate(d, lang)}, ${logs.filter((l) => l.date === d).map((l) => l.title[lang]).join(", ")}`} onClick={() => setDay(d === picked ? null : d)} className={`${look} bg-rose font-semibold text-white hover:bg-rose-deep ${d === picked ? "ring-2 ring-ink ring-offset-2" : ""}`}>{i + 1}</button>
+            return days.has(d) ? <button key={d} type="button" style={style} aria-pressed={d === picked} aria-label={`${formatDate(d, lang)}, ${logs.filter((l) => l.date === d).map((l) => l.title[lang]).join(", ")}`} onClick={() => setDay(d === picked ? null : d)} className={`${look} bg-rose font-semibold text-on hover:bg-rose-deep ${d === picked ? "ring-2 ring-ink ring-offset-2" : ""}`}>{i + 1}</button>
               : <span key={d} style={style} className={`${look} ${d > now ? "text-muted" : ""}`}>{i + 1}</span>;
           })}</div>
         </div>

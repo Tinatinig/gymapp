@@ -1,7 +1,7 @@
 import { phaseOf, type CycleInfo, type Phase } from "@/lib/cycle";
 import type { T } from "@/lib/i18n";
 
-export const PHASE_COLOR: Record<Phase, string> = { menstrual: "#9a4548", follicular: "#2a9d8f", ovulatory: "#b5700f", luteal: "#5b6bc0" };
+export const PHASE_COLOR: Record<Phase, string> = { menstrual: "var(--color-rose)", follicular: "var(--color-follicular)", ovulatory: "var(--color-ovulatory)", luteal: "var(--color-luteal)" };
 export const PHASES = Object.keys(PHASE_COLOR) as Phase[];
 
 
@@ -32,8 +32,8 @@ export function CycleRing({ info, t, compact }: { info: CycleInfo; t: T; compact
   return (
     <svg viewBox="0 0 200 200" className={compact ? "w-32 shrink-0 sm:w-36" : "w-full max-w-64"} role="img" aria-label={`${t("cycleDay", { n: info.day })}, ${t(phase)}`}>
       <RingDays {...{ length, periodLength, day, t }} />
-      <circle cx={mx} cy={my} r="11" fill={PHASE_COLOR[phase]} stroke="#fff" strokeWidth="4" />
-      <text x="100" y={compact ? 111 : 112} textAnchor="middle" fontSize={compact ? 33 : 34} fill="#2b2327" fontWeight="600">{t("cycleDay", { n: info.day })}</text>
+      <circle cx={mx} cy={my} r="11" fill={PHASE_COLOR[phase]} className="stroke-card" strokeWidth="4" />
+      <text x="100" y={compact ? 111 : 112} textAnchor="middle" fontSize={compact ? 33 : 34} className="fill-ink" fontWeight="600">{t("cycleDay", { n: info.day })}</text>
     </svg>
   );
 }

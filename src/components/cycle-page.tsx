@@ -129,8 +129,8 @@ function Inner({ s, workouts }: { s: State; workouts: Workout[] }) {
               return (
                 <button key={d} disabled={d > now} aria-pressed={d === day} aria-current={d === now ? "date" : undefined} aria-label={says} onClick={() => setDay(d)}
                   style={i ? undefined : { gridColumnStart: ((weekday(d) + 6) % 7) + 1 }}
-                  className={`relative mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-full text-sm ${on ? "bg-rose font-semibold text-white" : soon === "menstrual" ? "border-2 border-dashed border-rose text-rose-deep" : soon ? "bg-peach text-ink" : d > now ? "text-muted" : "hover:bg-blush"} ${d === now ? "font-bold underline underline-offset-4" : ""} ${d === day ? "ring-2 ring-ink ring-offset-2" : ""}`}>
-                  {i + 1}{noted && <span className={`absolute bottom-1 size-1 rounded-full ${on ? "bg-white" : "bg-ink"}`} />}
+                  className={`relative mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-full text-sm ${on ? "bg-rose font-semibold text-on" : soon === "menstrual" ? "border-2 border-dashed border-rose text-rose-deep" : soon ? "bg-peach text-ink" : d > now ? "text-muted" : "hover:bg-blush"} ${d === now ? "font-bold underline underline-offset-4" : ""} ${d === day ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}>
+                  {i + 1}{noted && <span className={`absolute bottom-1 size-1 rounded-full ${on ? "bg-on" : "bg-ink"}`} />}
                 </button>);
             })}
           </div>

@@ -1,8 +1,10 @@
 "use client";
+import { customSessionClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
+import type { getAuth } from "./auth";
 import type { Key } from "./i18n";
 
-export const authClient = createAuthClient();
+export const authClient = createAuthClient({ plugins: [customSessionClient<Awaited<ReturnType<typeof getAuth>>>()] });
 export const useSession = authClient.useSession;
 
 export function authError(e: { code?: string; status?: number }): Key {

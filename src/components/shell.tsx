@@ -4,8 +4,10 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { APP_NAME, LANG_NAMES, LANGS } from "@/lib/i18n";
 import { useSession } from "@/lib/auth-client";
+import { LEGAL } from "@/lib/legal-pages";
 import { useApp } from "./context";
 import { Flag } from "./flag";
+import { ThemeButton } from "./theme";
 import { Icon } from "./ui";
 
 const TABS = [["today", ""], ["workouts", "/workouts"], ["meals", "/meals"], ["cycle", "/cycle"], ["progress", "/progress"]] as const;
@@ -76,6 +78,28 @@ function AccountLink() {
   );
 }
 
+/** Only the admin sees it. */
+function AdminLink() {
+  const { lang, t } = useApp();
+  const { data } = useSession(), on = usePathname().slice(3).startsWith("/admin");
+  if (!data?.user.admin) return null;
+  return <Link href={`/${lang}/admin`} aria-current={on ? "page" : undefined} className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm md:px-4 ${on ? "font-semibold text-rose md:bg-card" : "text-muted hover:text-ink"}`}><span className="md:hidden"><Icon name="admin" /></span><span className="sr-only md:not-sr-only">{t("aAdmin")}</span></Link>;
+}
+
+function Footer() {
+  const { lang, t } = useApp();
+  const path = usePathname().slice(3);
+  if (path === "/onboarding" || path.endsWith("/play")) return null;
+  // On phones the menu, and on a workout page also the start bar, cover the end of the page.
+  return (
+    <footer className="mx-auto max-w-5xl px-4 pb-24 max-md:[body:has([data-start-bar])_&]:pb-44 md:pb-10">
+      <nav aria-label={t("lgMenu")} className="border-t border-line pt-4"><ul className="flex flex-wrap gap-x-6">
+        {LEGAL.map((d) => <li key={d}><Link href={`/${lang}/legal/${d}`} aria-current={path === `/legal/${d}` ? "page" : undefined} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink">{t(d === "delete-account" ? "deleteAccount" : `lg_${d}`)}</Link></li>)}
+      </ul></nav>
+    </footer>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const { lang, t } = useApp();
   return (
@@ -84,12 +108,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Link href={`/${lang}`} className="display mr-auto py-2 text-[1.7rem] text-rose">{APP_NAME}</Link>
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
+          <Suspense><AdminLink /></Suspense>
           <Suspense><LangMenu /></Suspense>
+          <ThemeButton />
           <AccountLink />
           <Link href={`/${lang}/settings`} aria-label={t("settings")} className="grid size-11 place-items-center rounded-full text-muted hover:text-ink"><Icon name="settings" /></Link>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 pt-4 pb-28 md:pb-16">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pt-4 pb-12 md:pb-16">{children}</main>
+      <Suspense><Footer /></Suspense>
     </>
   );
 }

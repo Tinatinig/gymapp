@@ -15,6 +15,14 @@ export const inDiet = (dish: Recipe["diet"], hers: Recipe["diet"]) => hers === "
 /** Calories are estimates, so the last digit would be false precision. */
 export const tens = (kcal: number) => Math.round(kcal / 10) * 10;
 
+/** Protein, carbs and fat of one serving, short enough to compare dishes at a glance.
+ *  `relative` keeps the hidden words inside a row that scrolls sideways; without it they widen the page. */
+export function Macros({ of, portion = 1, className = "mt-1.5" }: { of: Pick<Recipe, "protein" | "carbs" | "fat">; portion?: number; className?: string }) {
+  const { t } = useApp();
+  return <span className={`flex flex-wrap gap-1.5 ${className}`}>{(["protein", "carbs", "fat"] as const).map((k) => { const n = Math.round(of[k] * portion); return (
+    <span key={k} title={t(k)} className="relative rounded-full bg-blush px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-rose-deep tabular-nums"><span aria-hidden="true">{t(`${k}Short`)} {n}{t("g")}</span><span className="sr-only">{t(k)} {n} {t("g")}. </span></span>); })}</span>;
+}
+
 export type OpenDish = { r: Recipe; meal: Meal; portion: number };
 
 /** Warns about foods she avoids and dishes outside her diet. */
@@ -33,9 +41,10 @@ export function DishCard({ r, meal, locked, onOpen }: { r: Recipe; meal: Meal; l
   const { t, lang } = useApp();
   const inside = <>
     <span className="relative block overflow-hidden rounded-2xl"><Food id={photoOf(r, meal)} className="aspect-4/3 w-full transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none" />
-      {locked && <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</span>
+      {locked && <span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</span>
     <span className="mt-2.5 block text-lg leading-snug font-semibold wrap-anywhere group-hover:text-rose-deep">{r.title[lang]}</span>
     <span className="block text-sm text-muted">{r.minutes} {t("min")}, {r.kcal} {t("kcal")}{r.diet !== "any" && `, ${t(r.diet).toLowerCase()}`}</span>
+    <Macros of={r} />
     <Conflict of={r} />
   </>;
   return locked ? <Link href={`/${lang}/premium`} className="group block">{inside}</Link> : <button type="button" aria-haspopup="dialog" onClick={onOpen} className="group block w-full text-left">{inside}</button>;
@@ -52,6 +61,7 @@ export function DishSheet({ dish: { r, meal, portion }, onClose }: { dish: OpenD
         <div className="@container grid content-center gap-1.5 px-5 py-6 [--most:2.25rem] sm:p-8 short:py-3! short:[--most:1.5rem]">
           <h2 id="dish-h" className="display plum-title wrap-anywhere">{r.title[lang]}</h2>
           <p className="text-white/85">{t(meal)}, {r.minutes} {t("min")}{r.diet !== "any" && `, ${t(r.diet).toLowerCase()}`}</p>
+          <Macros of={r} portion={portion} />
         </div>
       </div>
       <div className="grid gap-9 px-5 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 md:grid-cols-2">
