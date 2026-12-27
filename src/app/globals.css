@@ -141,6 +141,23 @@
   @keyframes spread { from { clip-path: circle(0 at var(--from)) } to { clip-path: circle(150vmax at var(--from)) } }
   .turn { transition: transform .2s cubic-bezier(.16, 1, .3, 1); }
   details[open] > summary .turn { transform: rotate(180deg); }
+  /* Settings. A row opens into its editor behind a soft mask, and the other rows step back. */
+  .settings > * { transition: opacity .3s, scale .3s cubic-bezier(.16, 1, .3, 1); }
+  .settings[data-staged] > :not([data-on], :hover, :focus-within) { opacity: .62; scale: .985; }
+  .setting { transition: box-shadow .3s; }
+  .setting[data-on] { box-shadow: 0 1rem 2.5rem rgb(61 15 82 / .14); }
+  .setting > button:hover { color: var(--color-rose-deep); }
+  .setting[data-on] .turn { transform: rotate(180deg); }
+  .setting-body { display: grid; grid-template-rows: 0fr; mask: linear-gradient(#000 50%, transparent) 0 100% / 100% 220%; transition: grid-template-rows .38s cubic-bezier(.16, 1, .3, 1), mask-position .5s cubic-bezier(.16, 1, .3, 1); }
+  .setting[data-on] > .setting-body { grid-template-rows: 1fr; mask-position: 0 0; }
+  .pulse { transform-origin: left; animation: pulse .5s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes pulse { 35% { transform: scale(1.07); color: var(--color-sage-deep) } }
+  .confirm > .turn { animation: melt 1.5s backwards; }
+  .confirm > .tick { animation: set 1.5s; }
+  @keyframes set { 0%, 100% { opacity: 0; filter: blur(5px); scale: .5 } 12%, 80% { opacity: 1; filter: blur(0); scale: 1 } }
+  @keyframes melt { 0%, 100% { opacity: 1; filter: blur(0); scale: 1 } 12%, 80% { opacity: 0; filter: blur(5px); scale: .5 } }
+  .dial { mask: linear-gradient(90deg, transparent, #000 25% 75%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .settings > *, .setting-body, .setting { transition: none } .settings > * { scale: 1 !important } .pulse { animation: none } }
   /* The welcome ring fills one day at a time. */
   .day-in { animation: day-in .5s cubic-bezier(.16, 1, .3, 1) backwards; }
   @keyframes day-in { from { opacity: .2; stroke-width: 4 } }

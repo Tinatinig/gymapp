@@ -79,6 +79,13 @@ function AccountLink() {
   );
 }
 
+/** Her initial once she is signed in. */
+function ProfileLink() {
+  const { lang, t } = useApp();
+  const user = useSession().data?.user;
+  return <Link href={`/${lang}/settings`} aria-label={t("sLink")} className="grid size-11 place-items-center rounded-full text-muted hover:text-ink">{user ? <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-rose text-sm font-bold text-on">{[...(user.name || user.email)][0].toUpperCase()}</span> : <Icon name="settings" />}</Link>;
+}
+
 /** Only the admin sees it. */
 function AdminLink() {
   const { lang, t } = useApp();
@@ -103,7 +110,7 @@ function Footer() {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { lang, t } = useApp();
+  const { lang } = useApp();
   return (
     <>
       <Waves />
@@ -115,7 +122,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Suspense><LangMenu /></Suspense>
           <ThemeButton />
           <AccountLink />
-          <Link href={`/${lang}/settings`} aria-label={t("settings")} className="grid size-11 place-items-center rounded-full text-muted hover:text-ink"><Icon name="settings" /></Link>
+          <ProfileLink />
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-4 pb-12 md:pt-8 md:pb-16">{children}</main>

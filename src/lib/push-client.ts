@@ -45,6 +45,7 @@ export async function syncPush(s: State, lang: Lang, test = false) {
     subscription: sub.toJSON(), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     settings: s.reminders, nextPeriod: s.reminders.period.on ? info?.next ?? null : null, test,
   });
+  window.dispatchEvent(new Event("push-synced"));
 }
 
 export async function disablePush() {
