@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import { Food } from "@/components/media";
 import { MealWeek } from "@/components/meal-week";
 import { Hero, heroPhoto, LockPanel } from "@/components/ui";
-import { getMealPlan, isLocked, listMealPlans } from "@/lib/content";
+import { getMealPlan, idsOf, isLocked, listMealPlans } from "@/lib/content";
 import { translator } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
+export const generateStaticParams = () => idsOf("mealPlans");
 export default async function Page({ params }: PageProps<"/[lang]/meals/[id]">) {
   const { lang: l, id } = await params;
   const lang = l as Lang, t = translator(lang);

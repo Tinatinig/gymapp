@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { WorkoutView } from "@/components/workout-view";
-import { getWorkout, isLocked } from "@/lib/content";
+import { getWorkout, idsOf, isLocked } from "@/lib/content";
 import { translator } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
 
@@ -10,6 +10,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, id } = await params;
   return { title: (await getWorkout(id))?.workout.title[lang as Lang] };
 }
+export const generateStaticParams = () => idsOf("workouts");
 export default async function Page({ params }: Props) {
   const { lang: l, id } = await params;
   const lang = l as Lang;

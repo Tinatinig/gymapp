@@ -31,6 +31,8 @@ To change settings on the live site later, edit `.env.vercel` (git-ignored) and 
 
 `PREMIUM_UNLOCKED` and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` are read at build time: redeploy after changing them.
 
+Workouts, meals and programs are built into the pages, so the build reads the database, which must already have content. A later change in the database shows on the site within about an hour, or at once after a redeploy. `vercel.json` runs the server in Frankfurt: keep it close to the database.
+
 ## How it works
 
 - **Accounts are optional.** Without one, profile, cycle, workouts and weights live only in the browser (`src/lib/store.ts`). With one, the browser copy is also saved to MongoDB (`src/lib/sync.ts`, `src/app/api/state`), one document per user in `userState`. If two devices change data at once, the versions are merged. An entry removed on one device can come back if the other device had unsaved changes.

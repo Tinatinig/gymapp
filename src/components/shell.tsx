@@ -25,7 +25,7 @@ function Tabs() {
           const on = href ? path.startsWith(href) || (key === "workouts" && /^\/(programs|plan|personal|challenges)/.test(path)) : path === "" || path === "/";
           return (
             <li key={key} className="min-w-0 flex-1 md:flex-none">
-              <Link href={`/${lang}${href}`} aria-current={on ? "page" : undefined}
+              <Link prefetch href={`/${lang}${href}`} aria-current={on ? "page" : undefined}
                 className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-[.69rem] min-[360px]:text-xs md:min-h-11 md:rounded-full md:px-4 md:text-sm ${on ? "font-semibold text-rose md:bg-blush md:text-rose-deep" : "text-muted hover:text-ink"}`}>
                 <span className={`rounded-full px-4 py-0.5 transition-colors md:hidden ${on ? "bg-blush" : ""}`}><Icon name={key} /></span>{t(key)}
               </Link>

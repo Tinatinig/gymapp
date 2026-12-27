@@ -1,6 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
-import type { Filter } from "mongodb";
+import { cacheLife } from "next/cache";
 import { withSpanish } from "@/content/es";
 import { programs as starters } from "@/content/workouts";
 import { getViewer } from "./admin";
@@ -9,12 +8,16 @@ import { FOOD, photoOf } from "./media";
 
 import { MEALS, type CollectionName, type Collections, type Exercise, type Meal, type MealPlan, type Program, type Recipe, type Workout } from "./types";
 
-async function all<K extends CollectionName>(name: K, filter: Filter<Collections[K]> = {}) {
-  await connection();
-  return ((await (await col(name)).find(filter).sort({ _id: 1 }).toArray()) as unknown as Collections[K][]).map(withSpanish);
+/** The same for everyone, so pages are made ahead of time with it. A change in the database shows within about an hour. */
+async function all<K extends CollectionName>(name: K) {
+  "use cache";
+  cacheLife("hours");
+  return ((await (await col(name)).find({}).sort({ _id: 1 }).toArray()) as unknown as Collections[K][]).map(withSpanish);
 }
+/** For generateStaticParams: every page of a kind, made ahead of time. */
+export const idsOf = async (name: CollectionName) => (await all(name)).map((d) => ({ id: d._id }));
 async function byIds<K extends CollectionName>(name: K, ids: string[]) {
-  const docs = await all(name, { _id: { $in: [...new Set(ids)] } } as unknown as Filter<Collections[K]>);
+  const docs = (await all(name)).filter((d) => ids.includes(d._id));
   return Object.fromEntries(docs.map((d) => [d._id, d])) as Record<string, Collections[K]>;
 }
 async function one<K extends CollectionName>(name: K, id: string) {
@@ -63,8 +66,10 @@ export async function listMealPlans(): Promise<PlanCard[]> {
 }
 /** Every dish with the meals it suits. Recipes found only in locked plans come without ingredients and steps. */
 export type Dish = { r: Recipe; meals: Meal[]; locked: boolean };
-export async function listDishes(): Promise<Dish[]> {
-  const [plans, recipes, premium] = await Promise.all([all("mealPlans"), all("recipes"), hasPremium()]);
+export const listDishes = () => dishesFor(openToAll());
+/** Check for Premium before passing `true` for one user. */
+export async function dishesFor(premium: boolean): Promise<Dish[]> {
+  const [plans, recipes] = await Promise.all([all("mealPlans"), all("recipes")]);
   return recipes.flatMap((r) => {
     const using = plans.filter((p) => recipeIds(p).includes(r._id));
     if (!using.length && !r.meals?.length) return [];

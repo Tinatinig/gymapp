@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import { ProgramActions } from "@/components/program-actions";
 import { LockPanel, PageHead } from "@/components/ui";
 import { WorkoutCard } from "@/components/workout-bits";
-import { getProgram, isLocked } from "@/lib/content";
+import { getProgram, idsOf, isLocked } from "@/lib/content";
 import { translator } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
+export const generateStaticParams = () => idsOf("programs");
 export default async function Page({ params }: PageProps<"/[lang]/programs/[id]">) {
   const { lang: l, id } = await params;
   const lang = l as Lang, t = translator(lang);

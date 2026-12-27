@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Dish, PlanCard } from "@/lib/content";
 import { today } from "@/lib/dates";
 import { FOOD, photoOf } from "@/lib/media";
@@ -43,8 +43,17 @@ function Featured({ dishes, onOpen }: { dishes: Dish[]; onOpen: (d: OpenDish) =>
 const FIRST = 8;
 const TILE: Record<Meal, string> = { breakfast: "oats-berries", lunch: "tuna-potato", dinner: "salmon-vegetables", snack: "hummus-carrots" };
 
-export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[] }) {
+export function MealPlans({ plans, dishes: free }: { plans: PlanCard[]; dishes: Dish[] }) {
   const { t, lang, unlocked } = useApp();
+  // The page is the same for everyone. Premium recipes are asked for separately.
+  const [full, setFull] = useState<Dish[] | null>(null), dishes = (unlocked && full) || free;
+  const missing = unlocked && !full && free.some((d) => d.locked);
+  useEffect(() => {
+    if (!missing) return;
+    const stop = new AbortController();
+    fetch("/api/dishes", { signal: stop.signal }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`dishes ${r.status}`)))).then(setFull).catch((e) => { if (!stop.signal.aborted) console.warn(e); });
+    return () => stop.abort();
+  }, [missing]);
   const s = useStore(), profile = s?.profile ?? null;
   const [meal, setMeal] = useState<"all" | Meal>("all");
   const [open, setOpen] = useState<OpenDish | null>(null);
