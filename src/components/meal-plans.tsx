@@ -54,7 +54,7 @@ export function MealPlans({ plans, dishes }: { plans: PlanCard[]; dishes: Dish[]
   const of = (m: Meal) => dishes.filter((d) => d.meals.includes(m)).sort((a, b) => +suits(b.r, profile) - +suits(a.r, profile) || +FOOD.has(b.r._id) - +FOOD.has(a.r._id));
   const card = (m: Meal, d: Dish) => <DishCard r={d.r} meal={m} locked={d.locked} onOpen={() => setOpen({ r: d.r, meal: m, portion: 1 })} />;
   return (
-    <div className="studio">
+    <div>
       <h1 className="display mb-4 text-[2.5rem] sm:text-5xl">{t("meals")}</h1>
       <Featured dishes={dishes} onOpen={setOpen} />
       <div className="shelf mt-5 gap-2">

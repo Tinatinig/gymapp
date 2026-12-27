@@ -137,7 +137,7 @@ const lift = { date: "2026-01-05", exercise: "Goblet_Squat", name: { en: "a", ka
 const log = (id: string) => ({ id, date: "2026-01-05", workoutId: "w", title: { en: "a", ka: "b", es: "c" }, type: "yoga" as const, minutes: 10 });
 
 test("saved data survives a round trip and junk is dropped", () => {
-  const full: SavedState = { ...base, profile, periodDays: ["2026-01-01"], logs: [log("1")], water: { "2026-01-01": 3 }, body: [{ date: "2026-01-01", kg: 60, waist: 70 }], lifts: [lift, lift], program: { id: "p", title: { en: "a", ka: "b", es: "c" }, week: ["w"], weeks: 4, done: 1 } };
+  const full: SavedState = { ...base, profile, periodDays: ["2026-01-01"], challenges: [{ id: "strong-28", days: ["2026-01-01"], ticks: { date: "2026-01-02", done: ["water"] } }], logs: [log("1")], water: { "2026-01-01": 3 }, body: [{ date: "2026-01-01", kg: 60, waist: 70 }], lifts: [lift, lift], program: { id: "p", title: { en: "a", ka: "b", es: "c" }, week: ["w"], weeks: 4, done: 1 } };
   assert.deepEqual(parseState(JSON.parse(JSON.stringify(full))), full);
   for (const junk of [null, 5, [], { logs: "x", water: [], profile: { goal: "x" }, periodDays: [{ $gt: 1 }, "2026-02-30"], body: [null, { date: "2026-01-01", kg: "60" }], extra: 1 }])
     assert.deepEqual(parseState(junk), base);
@@ -331,12 +331,44 @@ test("Premium lasts through its last day in Georgia, then ends by itself", () =>
   assert.equal(isPremium({ premiumSince, premiumUntil }, at("2026-12-31T20:00:00Z")), false);
   assert.equal(isPremium({ premiumSince: premiumSince.toISOString(), premiumUntil: null }), true);
   for (const never of [null, undefined, {}, { premiumUntil: endOfDay("2099-01-01") }]) assert.equal(isPremium(never), false);
-  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2026-12-30T21:00:00Z")), { active: true, since: "2026-12-01", until: "2026-12-31", left: 0 });
-  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2027-01-02T00:00:00Z")), { active: false, since: "2026-12-01", until: "2026-12-31", left: undefined });
+  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2026-12-30T21:00:00Z")), { active: true, since: "2026-12-01", until: "2026-12-31", left: 0, asked: undefined });
+  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2027-01-02T00:00:00Z")), { active: false, since: "2026-12-01", until: "2026-12-31", left: undefined, asked: undefined });
 });
 test("plan dates: months are clamped, and past or broken dates are refused", () => {
   assert.deepEqual([addMonths("2027-01-31", 1), addMonths("2026-12-27", 1), addMonths("2028-02-29", 12)], ["2027-02-28", "2027-01-27", "2029-02-28"]);
   const now = new Date("2026-12-27T21:00:00Z"); // already the 28th in Georgia
   assert.equal(validUntil("2026-12-28", now), true);
   for (const bad of ["2026-12-27", "2027-02-30", "", null, 5, { $gt: "" }, "2100-01-01"]) assert.equal(validUntil(bad, now), false);
+});
+
+import { barred, CHALLENGES, logged, maySweat, standing } from "../src/lib/challenges.ts";
+import { challengeDays } from "../src/content/challenge-days.ts";
+test("every challenge has a free workout for each day, with recovery every seventh", () => {
+  for (const c of CHALLENGES) {
+    const days = challengeDays[c.id] ?? [];
+    assert.equal(days.length, c.tasks.includes("workout") ? c.days : 0, c.id);
+    for (const [i, id] of days.entries()) {
+      const w = workouts.find((x) => x._id === id);
+      assert.ok(w && !w.premium, id);
+      if (i % 7 === 6) assert.equal(w.type, "stretching", `${c.id} day ${i + 1}`);
+      if (!c.dumbbells) assert.ok(!w.equipment.includes("dumbbells"), id);
+    }
+  }
+  assert.deepEqual(CHALLENGES.filter((c) => c.price).map((c) => [c.days, c.price]), [[28, "$5.99"], [75, "$11.99"]]);
+});
+test("a missed date does not cost a challenge day", () => {
+  const days = ["2026-01-01", "2026-01-04"];
+  assert.deepEqual(standing({ days }, 28, "2026-01-09"), { done: 2, doneToday: false, finished: false, day: 3 });
+  assert.deepEqual(standing({ days }, 28, "2026-01-04"), { done: 2, doneToday: true, finished: false, day: 2 });
+  assert.equal(standing({ days }, 2, "2026-01-09").finished, true);
+  const s = { water: { "2026-01-04": 8 }, waterGoal: 8, logs: [{ date: "2026-01-04", workoutId: "a" }] };
+  assert.deepEqual([logged("water", s, "2026-01-04"), logged("workout", s, "2026-01-04", "a"), logged("workout", s, "2026-01-04", "b"), logged("water", s, "2026-01-05")], [true, true, false, false]);
+  assert.deepEqual([maySweat(null), maySweat(profile), maySweat({ ...profile, age: 17 }), maySweat({ ...profile, maternity: "pregnant" })], [true, true, false, false]);
+  const open = (p: Profile) => CHALLENGES.filter((c) => !barred(c, p)).map((c) => c.id);
+  assert.deepEqual([open({ ...profile, maternity: "postpartum" }), open({ ...profile, age: 16 }).length, open(profile).length], [["steps-14"], 3, 5]);
+});
+test("challenges from two devices are joined and unknown ones dropped", () => {
+  const on = (days: string[], date: string, done: string[]) => parseState({ challenges: [{ id: "stretch-7", days, ticks: { date, done } }, { id: "nope", days: [] }] });
+  const m = mergeStates(on(["2026-01-01"], "2026-01-02", ["water", "x"]), on(["2026-01-02", "bad"], "2026-01-02", ["workout"])).challenges;
+  assert.deepEqual(m.map((c) => [c.id, c.days, c.ticks.done.sort()]), [["stretch-7", ["2026-01-01", "2026-01-02"], ["water", "workout"]]]);
 });

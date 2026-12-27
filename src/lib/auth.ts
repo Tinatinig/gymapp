@@ -26,7 +26,7 @@ async function create() {
     // Serverless instances do not share memory, so attempts are counted in the database.
     rateLimit: { storage: "database" },
     // Tells the browser whether to show the admin link and premium parts. The server checks both again.
-    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: isAdminUser(user, process.env.ADMIN_EMAIL), premium: isPremium(user as typeof user & Premium) }, session }))],
+    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: isAdminUser(user, process.env.ADMIN_EMAIL), premium: isPremium(user as typeof user & Premium), asked: !!(user as Premium).premiumRequestedAt }, session }))],
     databaseHooks: { user: { create: { before: async (user, ctx) => ({ data: { ...user, ...signupInfo(ctx?.headers) } }) } } },
     user: {
       // For the admin page. Set by the server only, never by the browser.
@@ -37,6 +37,7 @@ async function create() {
         // Set on the admin page. See premium.ts.
         premiumSince: { type: "date", required: false, input: false },
         premiumUntil: { type: "date", required: false, input: false },
+        premiumRequestedAt: { type: "date", required: false, input: false },
       },
       deleteUser: {
         enabled: true,

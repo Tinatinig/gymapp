@@ -94,11 +94,11 @@ export function WorkoutLibrary({ workouts, programs }: { workouts: Workout[]; pr
   );
   const named = (v: string): [string, string] => [v, t(labelKey(v))];
   return (
-    <div className="studio">
+    <div>
       <h1 className="display mb-4 text-[2.5rem] sm:text-5xl">{t("workouts")}</h1>
       <Featured workouts={workouts} />
       <div className="shelf mt-5 gap-2">
-        {([["personal", "madeForYou"], ["plan", "weeklyPlan"]] as const).map(([href, label]) => <Link key={href} href={`/${lang}/${href}`} className="btn-quiet shrink-0">{t(label)}<Icon name="forward" size={18} /></Link>)}
+        {([["challenges", "challenges"], ["personal", "madeForYou"], ["plan", "weeklyPlan"]] as const).map(([href, label]) => <Link key={href} href={`/${lang}/${href}`} className="btn-quiet shrink-0">{t(label)}<Icon name="forward" size={18} /></Link>)}
       </div>
       <Goals {...{ programs, workouts }} />
       <section aria-labelledby="singles" className="mt-14">

@@ -2,7 +2,9 @@ import { diffDays, isDate, localParts } from "./dates.ts";
 
 type When = Date | string | null | undefined;
 /** Stored on the account. No `premiumUntil` means no end date. A start with a past end means Premium has ended. */
-export type Premium = { premiumSince?: When; premiumUntil?: When };
+export type Premium = { premiumSince?: When; premiumUntil?: When; /** When she asked for it. Removed once the admin answers. */ premiumRequestedAt?: When };
+/** A month of Premium. */
+export const PRICE = "$9.99";
 
 export const isPremium = (u: Premium | null | undefined, now = new Date()) => !!u?.premiumSince && (!u.premiumUntil || new Date(u.premiumUntil) > now);
 
@@ -19,8 +21,8 @@ export function addMonths(iso: string, n: number) {
   return last.toISOString().slice(0, 10);
 }
 
-export type PlanInfo = { active: boolean; since?: string; until?: string; /** Days after today. */ left?: number };
+export type PlanInfo = { active: boolean; since?: string; until?: string; /** Days after today. */ left?: number; /** The day she asked for Premium. */ asked?: string };
 export function planInfo(u: Premium, now = new Date()): PlanInfo {
   const active = isPremium(u, now), day = (v: When) => (v ? adminDay(new Date(v)) : undefined), until = day(u.premiumUntil);
-  return { active, since: day(u.premiumSince), until, left: active && until ? diffDays(adminDay(now), until) : undefined };
+  return { active, since: day(u.premiumSince), until, left: active && until ? diffDays(adminDay(now), until) : undefined, asked: day(u.premiumRequestedAt) };
 }

@@ -28,7 +28,7 @@ async function Plan({ params, searchParams }: Pick<Props, "params" | "searchPara
   if (plan.kind === "workout") return <WorkoutView workout={plan.workout} exercises={plan.exercises} back={back} backLabel={t("madeForYou")} play={`/${lang}/personal/${id}/play`}>{about}</WorkoutView>;
   const day = Number((await searchParams).day) - 1;
   return (
-    <div className="studio mx-auto max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <Hero photo={<Food eager id={photoOf(plan.recipes[plan.days[0]?.dinner] ?? { _id: "" }, "dinner")} className={heroPhoto} />} title={plan.title[lang]} text={plan.summary[lang]} back={back} backLabel={t("madeForYou")} />
       <div className="mt-5">{about}</div>
       <MealWeek days={plan.days} portion={plan.portion ?? 1} recipes={plan.recipes} swap={{ source: "personal", id }} startDay={plan.days[day] ? day : 0} />

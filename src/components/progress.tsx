@@ -3,19 +3,21 @@ import Link from "next/link";
 import { useCallback, useState, type ReactNode } from "react";
 import { addDays, weekday } from "@/lib/dates";
 import { dayName, formatDate, monthName } from "@/lib/i18n";
-import { averageMl, bestPerDay, mondayOf, nextMilestone, weeklyTotals, weekStreak } from "@/lib/stats";
+import { averageMl, bestPerDay, MILESTONES, mondayOf, nextMilestone, weeklyTotals, weekStreak } from "@/lib/stats";
 import { update, useStore, useToday, type BodyEntry, type Lift, type State } from "@/lib/store";
 import { useApp } from "./context";
 import { Cover } from "./media";
+import { MyPlans } from "./my-plans";
 import { Choices, Icon, Skeleton } from "./ui";
 import { WaterBars, WaterSheet } from "./water";
+import { Swell } from "./waves";
 
 const Remove = ({ label, onClick }: { label: string; onClick: () => void }) => <button className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-blush hover:text-rose-deep" aria-label={label} title={label} onClick={onClick}><Icon name="trash" size={19} /></button>;
 
-export function Progress() {
+export function Progress({ saved }: { saved: ReactNode }) {
   const s = useStore();
   const { t } = useApp();
-  return s ? <Inner s={s} /> : <Skeleton label={t("loading")} />;
+  return s ? <Inner s={s} saved={saved} /> : <Skeleton label={t("loading")} />;
 }
 
 function WeightChart({ data }: { data: { date: string; kg: number }[] }) {
@@ -40,7 +42,7 @@ function WeightChart({ data }: { data: { date: string; kg: number }[] }) {
       <line x1={cur.x} x2={cur.x} y1={T} y2={H - B} className="stroke-edge" />
       <polygon points={`${pts[0].x},${H - B} ${pts.map((p) => `${p.x},${p.y}`).join(" ")} ${pts.at(-1)!.x},${H - B}`} className="fill-blush" opacity=".55" />
       <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" className="stroke-rose" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={cur.x} cy={cur.y} r="5" className="fill-rose stroke-studio" strokeWidth="2" />
+      <circle cx={cur.x} cy={cur.y} r="5" className="fill-rose stroke-card" strokeWidth="2" />
       <text x={Math.min(W - 90, Math.max(L + 60, cur.x))} y="14" textAnchor="middle" fontSize="13" fontWeight="600" className="fill-ink">{cur.kg} {t("kg")}, {formatDate(cur.date, lang)}</text>
       <text x={L} y={H - 6} fontSize="12" className="fill-muted">{formatDate(data[0].date, lang)}</text>
       {data.length > 1 && <text x={W - R} y={H - 6} textAnchor="end" fontSize="12" className="fill-muted">{formatDate(data.at(-1)!.date, lang)}</text>}
@@ -68,51 +70,65 @@ function BodyForm() {
 }
 
 const Bare = ({ id, title, aside, children, className = "" }: { id: string; title: string; aside?: ReactNode; children: ReactNode; className?: string }) => (
-  <section aria-labelledby={id} className={`min-w-0 ${className}`}>
+  <section aria-labelledby={id} className={`card min-w-0 p-5! sm:p-7! ${className}`}>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2"><h2 id={id} className="display text-2xl sm:text-3xl">{title}</h2>{aside}</div>
     {children}
   </section>
 );
 
-/** This week in words, then its seven days. A day without a workout stays plain, never marked as missed. */
+/** The wave rises with each workout of the week. A day without one stays plain, never marked as missed. */
 function ThisWeek({ s, now }: { s: State; now: string }) {
   const { t, lang } = useApp();
   const started = s.logs.length > 0;
-  const goal = s.profile?.days ?? 3, monday = mondayOf(now), logs = s.logs.filter((l) => l.date >= monday && l.date <= now), dates = s.logs.map((l) => l.date);
-  const target = nextMilestone(s.logs.length), streak = weekStreak(dates, now);
-  const facts = [streak > 1 ? [t("streak"), streak] : [t("activeWeeks"), new Set(dates.map(mondayOf)).size], [t("total"), s.logs.length], [t("minutesTotal"), s.logs.reduce((a, l) => a + l.minutes, 0)]] as const;
+  const goal = s.profile?.days ?? 3, monday = mondayOf(now), logs = s.logs.filter((l) => l.date >= monday && l.date <= now);
   return (
-    <section aria-labelledby="week-h">
-      <div className="day -mx-4 grid items-center gap-x-10 gap-y-6 bg-plum px-5 py-7 text-white sm:mx-0 sm:rounded-[2rem] sm:p-9 md:grid-cols-2">
-        <div><h2 id="week-h" className="display text-3xl sm:text-4xl">{logs.length ? t("weekGoal", { n: logs.length, goal }) : t("weekFresh")}</h2><p className="mt-1.5 text-lg text-white/85">{!started ? t("noMinutes") : logs.length >= goal ? t("weekDone") : t("weekLeft", { n: goal - logs.length })}</p>{!started && <Link href={`/${lang}/workouts`} className="btn mt-5 bg-white! text-ink! hover:bg-blush!">{t("browseFirst")}</Link>}</div>
-        <ol className="grid grid-cols-7 gap-1.5 text-center text-sm text-white/85">{Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => { const hit = logs.some((l) => l.date === d); return (
-          <li key={d} aria-current={d === now ? "date" : undefined} aria-label={`${formatDate(d, lang)}${hit ? `, ${t("doneToday").toLowerCase()}` : ""}`}>{dayName(weekday(d), lang)}
-            <span className={`mx-auto mt-1.5 grid aspect-square w-full max-w-12 place-items-center rounded-full ${hit ? "bg-rose text-white" : "bg-white/12"} ${d === now ? "ring-2 ring-white ring-offset-2 ring-offset-plum" : ""}`}>{hit ? <Icon name="check" size={20} /> : +d.slice(8)}</span></li>); })}</ol>
-      </div>
-      {started && <><dl className="mt-6 grid grid-cols-3 gap-3">{facts.map(([k, v]) => <div key={k} className="flex min-w-0 flex-col-reverse justify-end"><dt className="text-sm text-muted">{k}</dt><dd className="display text-3xl tabular-nums sm:text-4xl">{v}</dd></div>)}</dl>
-      <p className="mt-3 text-muted">{t("milestone", { n: target - s.logs.length, goal: target })}</p></>}
+    <section aria-labelledby="week-h" className="relative isolate -mx-4 flex min-h-72 flex-col justify-between gap-8 overflow-hidden bg-plum px-5 py-7 text-white sm:mx-0 sm:rounded-[2rem] sm:p-9">
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 flex flex-col text-rose-panel transition-[height] duration-1000 ease-out motion-reduce:transition-none" style={{ height: `${14 + Math.min(1, logs.length / goal) * 86}%` }}><Swell className="shrink-0" /><div className="flex-1 bg-current" /></div>
+      <div><h2 id="week-h" className="display text-3xl sm:text-5xl">{logs.length ? t("weekGoal", { n: logs.length, goal }) : t("weekFresh")}</h2><p className="mt-2 text-lg">{!started ? t("noMinutes") : logs.length >= goal ? t("weekDone") : t("weekLeft", { n: goal - logs.length })}</p>{!started && <Link href={`/${lang}/workouts`} className="btn mt-5 bg-white! text-[#250b30]!">{t("browseFirst")}</Link>}</div>
+      <ol className="grid grid-cols-7 gap-1.5 text-center text-sm">{Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => { const hit = logs.some((l) => l.date === d); return (
+        <li key={d} aria-current={d === now ? "date" : undefined} aria-label={`${formatDate(d, lang)}${hit ? `, ${t("doneToday").toLowerCase()}` : ""}`}>{dayName(weekday(d), lang)}
+          <span className={`mx-auto mt-1.5 grid aspect-square w-full max-w-13 place-items-center rounded-full font-semibold ${hit ? "bg-white text-[#250b30]" : "border border-white/45"} ${d === now ? "outline-2 outline-offset-3 outline-white" : ""}`}>{hit ? <Icon name="check" size={20} /> : +d.slice(8)}</span></li>); })}</ol>
     </section>
   );
 }
 
-/** Twelve weeks at a glance, eight on a phone. A tap on a bar shows that week. */
+/** The round numbers she has reached and the next ones. */
+function Medals({ s, now }: { s: State; now: string }) {
+  const { t } = useApp();
+  const total = s.logs.length, target = nextMilestone(total), dates = s.logs.map((l) => l.date), streak = weekStreak(dates, now);
+  const facts = [[t("total"), total], [t("minutesTotal"), s.logs.reduce((a, l) => a + l.minutes, 0)], streak > 1 ? [t("streak"), streak] : [t("activeWeeks"), new Set(dates.map(mondayOf)).size]] as const;
+  const goals = MILESTONES.includes(target) ? MILESTONES : [...MILESTONES.slice(1), target];
+  return (
+    <Bare id="medals-h" title={t("medals")}>
+      <dl className="grid grid-cols-3 gap-3">{facts.map(([k, v]) => <div key={k} className="flex min-w-0 flex-col-reverse justify-end"><dt className="text-sm text-muted wrap-anywhere">{k}</dt><dd className="display text-3xl tabular-nums sm:text-4xl">{v}</dd></div>)}</dl>
+      <ol className="mt-6 grid grid-cols-7 gap-1.5 sm:gap-3">{goals.map((n) => <li key={n} aria-label={`${n}${n <= total ? `, ${t("doneToday").toLowerCase()}` : ""}`} aria-current={n === target ? "step" : undefined} className={`grid aspect-square place-items-center rounded-full text-sm font-bold tabular-nums sm:text-lg ${n <= total ? "bg-rose text-on" : n === target ? "border-2 border-rose text-rose-deep" : "bg-line/60 text-muted"}`}>{n}</li>)}</ol>
+      <p className="mt-4 text-muted">{t("milestone", { n: target - total, goal: target })}</p>
+    </Bare>
+  );
+}
+
+/** A smooth line through the weeks that never swings past them. */
+const wave = (ys: number[]) => ys.map((y, i) => (i ? `C${i * 10} ${ys[i - 1]} ${i * 10} ${y} ${i * 10 + 5} ${y}` : `M0 ${y}H5`)).join("") + `H${ys.length * 10}`;
+
+/** Twelve weeks as one wave. A tap on a week shows its numbers. */
 function Rhythm({ s, now }: { s: State; now: string }) {
   const { t, lang } = useApp();
   const [metric, setMetric] = useState<"count" | "minutes">("count");
   const [picked, setPicked] = useState<string | null>(null);
-  const weeks = weeklyTotals(s.logs, now, 12), goal = s.profile?.days ?? 3, week = weeks.find((w) => w.monday === picked) ?? weeks.at(-1)!;
-  const top = Math.max(metric === "count" ? goal : 1, ...weeks.map((w) => w[metric])) * 1.05;
+  const weeks = weeklyTotals(s.logs, now, 12), goal = s.profile?.days ?? 3, at = Math.max(0, picked ? weeks.findIndex((w) => w.monday === picked) : weeks.length - 1), week = weeks[at];
+  const top = Math.max(metric === "count" ? goal : 1, ...weeks.map((w) => w[metric])) * 1.15, line = wave(weeks.map((w) => 100 - (w[metric] / top) * 100));
   const says = (w: typeof week) => `${t("total")}: ${w.count}, ${w.minutes} ${t("min")}`;
   const title = (w: typeof week) => (w === weeks.at(-1) ? t("thisWeek") : t("weekOf", { date: formatDate(w.monday, lang) }));
   return (
     <Bare id="rhythm-h" title={t("rhythm")} aside={<Choices hideLabel label={t("rhythm")} value={metric} onChange={setMetric} options={[{ value: "count", label: t("total") }, { value: "minutes", label: t("minutesTotal") }]} />}>
       <p aria-live="polite" className="mb-4 text-lg"><span className="font-semibold">{title(week)}</span><span className="block text-base text-muted">{says(week)}</span></p>
-      <div className="relative">
-        <ol className="grid grid-cols-8 gap-1.5 sm:grid-cols-12 sm:gap-2">{weeks.map((w, i) => <li key={w.monday} className={i < 4 ? "max-sm:hidden" : ""}><button type="button" aria-pressed={w === week} aria-label={`${title(w)}. ${says(w)}`} onClick={() => setPicked(w.monday)} className="group flex h-44 w-full items-end justify-center border-b border-line">
-          <span className={`w-full max-w-10 rounded-t-lg transition-[height] duration-500 ease-out motion-reduce:transition-none ${w === week ? "bg-rose" : "bg-rose/60 group-hover:bg-rose/80"}`} style={{ height: `${(w[metric] / top) * 100}%` }} /></button></li>)}</ol>
-        {metric === "count" && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-ink/40" style={{ bottom: `${(goal / top) * 100}%` }} />}
+      <div className="relative h-48 border-b border-line">
+        <svg aria-hidden="true" viewBox={`0 0 ${weeks.length * 10} 100`} preserveAspectRatio="none" className="absolute inset-0 size-full"><path d={`${line}V100H0Z`} className="fill-rose/20" /><path d={line} fill="none" className="stroke-rose" strokeWidth="3" vectorEffect="non-scaling-stroke" /></svg>
+        {metric === "count" && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-edge" style={{ bottom: `${(goal / top) * 100}%` }} />}
+        <span aria-hidden="true" className="pointer-events-none absolute size-4 -translate-x-1/2 translate-y-1/2 rounded-full border-3 border-card bg-rose transition-[left,bottom] duration-300 motion-reduce:transition-none" style={{ left: `${((at + 0.5) / weeks.length) * 100}%`, bottom: `${(week[metric] / top) * 100}%` }} />
+        <ol className="absolute inset-0 grid grid-cols-12">{weeks.map((w) => <li key={w.monday}><button type="button" aria-pressed={w === week} aria-label={`${title(w)}. ${says(w)}`} onClick={() => setPicked(w.monday)} className="size-full rounded-t-lg hover:bg-rose/8 aria-pressed:bg-rose/10" /></li>)}</ol>
       </div>
-      <p className="mt-2 flex justify-between text-sm text-muted"><span className="max-sm:hidden">{formatDate(weeks[0].monday, lang)}</span><span className="sm:hidden">{formatDate(weeks[4].monday, lang)}</span><span>{t("thisWeek")}</span></p>
+      <p className="mt-2 flex justify-between text-sm text-muted"><span>{formatDate(weeks[0].monday, lang)}</span><span>{t("thisWeek")}</span></p>
       <p className="mt-2 text-sm text-muted">{metric === "count" ? t("goalLine", { n: goal }) : t("avgMin", { n: averageMinutes(weeks) })}</p>
     </Bare>
   );
@@ -192,36 +208,40 @@ function Water({ s, now }: { s: State; now: string }) {
   );
 }
 
-/** Closed by default, so the number is there only when she looks for it. */
+/** On a tab of its own, so the number is there only when she looks for it. */
 function Body({ body }: { body: BodyEntry[] }) {
   const { t, lang } = useApp();
   const kg = body.at(-1), change = kg && body.length > 1 ? Math.round((kg.kg - body[0].kg) * 10) / 10 : null;
   return (
-    <details className="border-y border-line">
-      <summary className="flex min-h-18 items-center justify-between gap-4 py-4"><span><h2 className="display text-2xl sm:text-3xl">{t("body")}</h2><span className="text-muted">{t("bodyText")}</span></span><span className="turn"><Icon name="down" /></span></summary>
-      <div className="pb-6">
-        {kg ? <>
-          <p className="mb-3"><span className="display text-3xl tabular-nums">{kg.kg}</span> {t("kg")}{change !== null && <span className="ml-3 text-sm text-muted">{t("sinceFirst", { n: `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change)}`, date: formatDate(body[0].date, lang) })}</span>}</p>
-          {body.length > 1 && <WeightChart data={body} />}
-          <details className="mt-3"><summary className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-rose">{t("allEntries")}<span className="turn"><Icon name="down" size={16} /></span></summary><ul className="max-h-56 divide-y divide-line overflow-y-auto text-sm">{[...body].reverse().map((b) => <li key={b.date} className="flex items-center justify-between gap-2 py-1"><span>{formatDate(b.date, lang)}: <b>{b.kg} {t("kg")}</b><span className="text-muted">{b.waist ? `, ${t("waist").toLowerCase()} ${b.waist}` : ""}{b.hips ? `, ${t("hipsSize").toLowerCase()} ${b.hips}` : ""}</span></span><Remove label={`${t("remove")}: ${formatDate(b.date, lang)}`} onClick={() => update((s) => ({ body: s.body.filter((x) => x.date !== b.date) }))} /></li>)}</ul></details>
-        </> : <p className="text-muted">{t("noWeights")}</p>}
-        <BodyForm />
-      </div>
-    </details>
+    <Bare id="body-h" title={t("body")}>
+      {kg ? <>
+        <p className="mb-3"><span className="display text-4xl tabular-nums">{kg.kg}</span> {t("kg")}{change !== null && <span className="ml-3 text-sm text-muted">{t("sinceFirst", { n: `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change)}`, date: formatDate(body[0].date, lang) })}</span>}</p>
+        {body.length > 1 && <WeightChart data={body} />}
+      </> : <p className="text-muted">{t("noWeights")}</p>}
+      <BodyForm />
+      {kg && <details className="mt-4 border-t border-line pt-2"><summary className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-rose">{t("allEntries")}<span className="turn"><Icon name="down" size={16} /></span></summary><ul className="max-h-56 divide-y divide-line overflow-y-auto text-sm">{[...body].reverse().map((b) => <li key={b.date} className="flex items-center justify-between gap-2 py-1"><span>{formatDate(b.date, lang)}: <b>{b.kg} {t("kg")}</b><span className="text-muted">{b.waist ? `, ${t("waist").toLowerCase()} ${b.waist}` : ""}{b.hips ? `, ${t("hipsSize").toLowerCase()} ${b.hips}` : ""}</span></span><Remove label={`${t("remove")}: ${formatDate(b.date, lang)}`} onClick={() => update((s) => ({ body: s.body.filter((x) => x.date !== b.date) }))} /></li>)}</ul></details>}
+    </Bare>
   );
 }
 
-function Inner({ s }: { s: State }) {
+const TABS = [["activity", "tActivity"], ["lifts", "lifts"], ["body", "body"], ["water", "water"]] as const;
+function Inner({ s, saved }: { s: State; saved: ReactNode }) {
   const { t } = useApp();
   const now = useToday();
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("activity");
   return (
-    <div className="studio">
+    <div>
       <h1 className="display mb-4 text-[2rem] sm:text-[2.5rem]">{t("progress")}</h1>
-      <div className="grid gap-12 md:gap-16">
-        <ThisWeek s={s} now={now} />
-        {s.logs.length > 0 && <><Rhythm s={s} now={now} /><Month s={s} now={now} /></>}
-        <div className="grid items-start gap-x-14 gap-y-12 md:grid-cols-2"><Lifts lifts={s.lifts} /><Water s={s} now={now} /></div>
-        <Body body={s.body} />
+      <ThisWeek s={s} now={now} />
+      <MyPlans s={s} now={now} saved={saved} />
+      <div role="group" aria-label={t("progress")} className="my-5 flex overflow-x-auto rounded-full bg-card p-1.5 [scrollbar-width:none]">
+        {TABS.map(([k, label]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className="min-h-11 flex-1 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-muted transition-colors hover:text-ink aria-pressed:bg-rose aria-pressed:text-on sm:text-base">{t(label)}</button>)}
+      </div>
+      <div className="grid gap-5">
+        {tab === "activity" && <>{s.logs.length > 0 && <div className="grid items-start gap-5 md:grid-cols-[1.35fr_1fr]"><Rhythm s={s} now={now} /><Medals s={s} now={now} /></div>}<Month s={s} now={now} /></>}
+        {tab === "lifts" && <Lifts lifts={s.lifts} />}
+        {tab === "body" && <Body body={s.body} />}
+        {tab === "water" && <Water s={s} now={now} />}
       </div>
     </div>
   );

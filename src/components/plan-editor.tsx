@@ -1,13 +1,15 @@
 "use client";
 import { useState } from "react";
-import { setPlan } from "@/app/[lang]/admin/actions";
+import { setChallenge, setPlan } from "@/app/[lang]/admin/actions";
+import { findChallenge } from "@/lib/challenges";
 import { formatDate } from "@/lib/i18n";
 import { addMonths, adminDay, type PlanInfo } from "@/lib/premium";
 import { useApp } from "./context";
 import { Sheet } from "./sheet";
 
 /** A user's plan in the admin list, and the window that changes it. */
-export function PlanEditor({ id, name, plan }: { id: string; name: string; plan: PlanInfo }) {
+type Owned = { id: string; open?: string; asked?: string }[];
+export function PlanEditor({ id, name, plan, challenges }: { id: string; name: string; plan: PlanInfo; challenges: Owned }) {
   const { t, lang } = useApp();
   const [open, setOpen] = useState(false);
   const date = (iso: string) => `${formatDate(iso, lang)} ${iso.slice(0, 4)}`;
@@ -15,8 +17,10 @@ export function PlanEditor({ id, name, plan }: { id: string; name: string; plan:
     {plan.active ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t("premium")}</span> : t("aFree")}
     {plan.since && <span className="block text-muted">{plan.active ? plan.until ? t("aUntil", { date: date(plan.until) }) : t("aNoEnd") : t("aEnded", { date: date(plan.until!) })}</span>}
     {plan.left !== undefined && <span className={`block ${plan.left <= 7 ? "font-semibold text-rose-deep" : "text-muted"}`}>{t("aLeft", { n: plan.left })}</span>}
+    {plan.asked && <span className="block font-semibold text-rose-deep">{t("aAskedOn", { date: date(plan.asked) })}</span>}
+    {challenges.map((c) => (c.open || c.asked) && <span key={c.id} className={`block ${c.open ? "" : "font-semibold text-rose-deep"}`}>{findChallenge(c.id)?.title[lang]}: {c.open ? t("aOpened") : t("aAskedShort", { date: date(c.asked!) })}</span>)}
     <button type="button" aria-haspopup="dialog" aria-label={`${t("aChange")}: ${name}`} onClick={() => setOpen(true)} className="flex min-h-11 items-center text-left font-semibold text-rose hover:underline">{t("aChange")}</button>
-    {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><Editor {...{ id, name, plan, date }} onDone={() => setOpen(false)} /></Sheet>}
+    {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><Editor {...{ id, name, plan, date }} onDone={() => setOpen(false)} /><ChallengeRights {...{ id, challenges, date }} /></Sheet>}
   </>;
 }
 
@@ -35,7 +39,7 @@ function Editor({ id, name, plan, date, onDone }: { id: string; name: string; pl
   const chip = "btn-quiet aria-pressed:bg-rose! aria-pressed:text-on!";
   const facts = [[t("aPlan"), t(plan.active ? "premium" : "aFree")], ...(plan.since ? [[t("aStart"), date(plan.since)], [t(plan.active ? "aEnd" : "aEndedOn"), plan.until ? date(plan.until) : t("aNoEnd")]] : [])];
   return (
-    <form className="grid gap-5 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]" onSubmit={(e) => { e.preventDefault(); send({ until }); }}>
+    <form className="grid gap-5 px-5 py-6" onSubmit={(e) => { e.preventDefault(); send({ until }); }}>
       <h2 id="plan-h" className="display pr-14 text-2xl wrap-anywhere">{name}</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
       <div className="border-t border-line pt-5">
@@ -50,7 +54,29 @@ function Editor({ id, name, plan, date, onDone }: { id: string; name: string; pl
       <div className="flex flex-wrap gap-3">
         <button className="btn" disabled={busy}>{t(plan.active ? "save" : "aGive")}</button>
         {plan.active && <button type="button" className="btn-quiet" disabled={busy} onClick={() => { if (confirm(t("aToFreeSure", { name }))) send("free"); }}>{t("aToFree")}</button>}
+        {!plan.active && plan.asked && <button type="button" className="btn-quiet" disabled={busy} onClick={() => send("free")}>{t("aDecline")}</button>}
       </div>
     </form>
+  );
+}
+
+/** Challenges are paid once, so they are open or closed, with no last day. */
+function ChallengeRights({ id, challenges, date }: { id: string; challenges: Owned; date: (iso: string) => string }) {
+  const { t, lang } = useApp();
+  const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
+  async function send(challenge: string, open: boolean) {
+    setBusy(true); setFailed(false);
+    setFailed(!(await setChallenge(id, challenge, open).catch((e) => { console.error(e); return false; })));
+    setBusy(false);
+  }
+  return (
+    <section aria-labelledby="ch-h" className="border-t border-line px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <h3 id="ch-h" className="font-semibold">{t("challenges")}</h3>
+      <ul className="divide-y divide-line">{challenges.map((c) => { const info = findChallenge(c.id)!; return (
+        <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"><span className="min-w-0 flex-1 basis-40"><span className="block font-semibold">{info.title[lang]}, {info.price}</span><span className={`block text-sm ${c.asked ? "font-semibold text-rose-deep" : "text-muted"}`}>{c.open ? t("aOpenedOn", { date: date(c.open) }) : c.asked ? t("aAskedShort", { date: date(c.asked) }) : t("aClosed")}</span></span>
+          {!c.open && <button type="button" className="btn" disabled={busy} onClick={() => send(c.id, true)}>{t("aOpen")}</button>}
+          {(c.open || c.asked) && <button type="button" className="btn-quiet" disabled={busy} onClick={() => { if (!c.open || confirm(t("aCloseSure"))) send(c.id, false); }}>{t(c.open ? "aClose" : "aDecline")}</button>}</li>); })}</ul>
+      <p role="alert" className={failed ? "text-sm font-semibold text-rose-deep" : "hidden"}>{failed && t("aPlanFailed")}</p>
+    </section>
   );
 }

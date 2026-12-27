@@ -21,6 +21,18 @@ export type SwapRequest = { dish?: string; source: "personal" | "library"; id: s
 /** New plans and new dishes one account can make in 24 hours, against abuse. */
 export const DAILY_LIMIT = 20, SWAP_LIMIT = 50;
 
+/** POST /api/premium with { profile, choices }: a week of workouts on her training days and seven days of meals. */
+export type FullChoices = Pick<WorkoutChoices, "area" | "minutes" | "place"> & Pick<MealChoices, "style">;
+export type FullRequest = { profile: Profile; choices: FullChoices };
+export const FULL_LIMIT = 5;
+/** `day` counts from Sunday, 0. */
+export type FullDay = { day: number; id: string };
+/** What the Premium page shows. Before Premium it has no ids, exercises or recipes, only titles and numbers. */
+export type FullPlan = {
+  days: { day: number; id?: string; title: L; minutes: number; moves: number; type: Workout["type"]; /** The exercise in its picture. */ photo?: string }[];
+  meals: { id?: string; summary: L; days: number; first: (Pick<Recipe, "title" | "photo" | "kcal" | "protein" | "carbs" | "fat"> & { meal: keyof MealDay })[] };
+};
+
 /** Errors as { error: PersonalError }: signIn 401, locked 403, invalid 400, limit 429, few 422 (not enough dishes or exercises fit), failed 500. */
 export type PersonalError = "signIn" | "locked" | "invalid" | "limit" | "few" | "failed";
 /** What the list shows. GET /api/personal answers { items: PersonalCard[]; left: number }, newest first. POST answers { id }. DELETE /api/personal?id= answers { ok: true }. */

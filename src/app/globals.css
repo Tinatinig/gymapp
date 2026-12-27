@@ -1,21 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #f8efee;
+  --color-bg: #fdf8fc;
   --color-card: #ffffff;
-  --color-ink: #2b2327;
-  --color-muted: #6f6166;
-  --color-line: #e7dfdc;
-  --color-plum: #2a1a22;
-  --color-blush: #f3dfdb;
-  --color-rose: #9a4548;
-  --color-rose-deep: #773236;
-  --color-sage: #dfe7da;
-  --color-sage-deep: #4b6648;
-  --color-sand: #efe7dd;
-  --color-sky: #dce8ec;
-  --color-lilac: #e5e1ee;
-  --color-peach: #f7e3d4;
+  --color-ink: #250b30;
+  --color-muted: #694f75;
+  --color-line: #eedff0;
+  --color-plum: #3d0f52;
+  /* Waves on plum panels, dark enough for white text. */
+  --color-rose-panel: #b80f52;
+  --color-blush: #ffe0ea;
+  --color-rose: #c9104f;
+  --color-rose-deep: #960a3a;
+  --color-sage: #d5f2e3;
+  --color-sage-deep: #14704b;
+  --color-sand: #fff0dd;
+  --color-sky: #dbeafe;
+  --color-lilac: #e8dfff;
+  --color-peach: #ffe2d2;
   --color-water: #5b9ab5;
   --color-water-deep: #376d86;
   --color-water-dark: #2c5a70;
@@ -23,12 +25,16 @@
   --color-water-card: #e6f1f5;
   /* Text on rose, sage-deep and water-deep. */
   --color-on: #ffffff;
-  --color-sage-ink: #34482f;
-  --color-edge: #cfc3bf;
+  --color-sage-ink: #0e4a32;
+  --color-edge: #cdb4d6;
   --color-studio: #ffffff;
-  --color-follicular: #2a9d8f;
-  --color-ovulatory: #b5700f;
-  --color-luteal: #5b6bc0;
+  /* The ribbons behind every page. See waves.tsx. */
+  --color-wave-a: #f6e6fb;
+  --color-wave-b: #ffdce8;
+  --color-wave-c: #ffdde4;
+  --color-follicular: #0e9384;
+  --color-ovulatory: #b96a00;
+  --color-luteal: #6d4fd8;
 }
 @theme inline { --font-sans: var(--font-google-sans), system-ui, sans-serif; }
 
@@ -36,16 +42,17 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #171114; --color-card: #241a1f; --color-ink: #f5ebe8; --color-muted: #b8a5a8; --color-line: #46363d; --color-edge: #6b575f;
-  --color-plum: #38262f; --color-blush: #45292e; --color-rose: #f0a09e; --color-rose-deep: #f8c3bf; --color-on: #2b1316;
-  --color-sage: #33422f; --color-sage-deep: #a8c99d; --color-sage-ink: #d3e5ca; --color-sand: #362b22; --color-sky: #213640; --color-lilac: #352f47; --color-peach: #503426;
-  --color-water-deep: #93cbe2; --color-water-dark: #b5dff0; --color-water-card: #1a2b34; --color-studio: #171114;
-  --color-follicular: #45bfae; --color-ovulatory: #dc9a3c; --color-luteal: #8f9ce6;
+  --color-bg: #150a1d; --color-card: #231330; --color-ink: #faeffc; --color-muted: #c3abce; --color-line: #402a50; --color-edge: #735487;
+  --color-plum: #43195a; --color-blush: #541a40; --color-rose: #ff7fa8; --color-rose-deep: #ffb3ca; --color-on: #3a0418;
+  --color-sage: #17402f; --color-sage-deep: #7fdcae; --color-sage-ink: #c4f2da; --color-sand: #3d2a1c; --color-sky: #1c3150; --color-lilac: #38265f; --color-peach: #552e2b;
+  --color-water-deep: #93cbe2; --color-water-dark: #b5dff0; --color-water-card: #1a2b34; --color-studio: #231330;
+  --color-wave-a: #1f0f2c; --color-wave-b: #2f1241; --color-wave-c: #4a1546;
+  --color-follicular: #3fc9b6; --color-ovulatory: #f0a63c; --color-luteal: #a996ff;
 }
 /* Parts that look the same in both themes: photos with text on them and the workout player. */
 [data-theme="dark"] .day {
-  --color-bg: #f8efee; --color-card: #ffffff; --color-ink: #2b2327; --color-muted: #6f6166; --color-line: #e7dfdc; --color-edge: #cfc3bf;
-  --color-blush: #f3dfdb; --color-rose: #9a4548; --color-rose-deep: #773236; --color-on: #ffffff;
+  --color-bg: #fdf8fc; --color-card: #ffffff; --color-ink: #250b30; --color-muted: #694f75; --color-line: #eedff0; --color-edge: #cdb4d6;
+  --color-blush: #ffe0ea; --color-rose: #c9104f; --color-rose-deep: #960a3a; --color-on: #ffffff;
   color-scheme: light;
 }
 
@@ -65,14 +72,14 @@
 
 @layer components {
   .day { color: var(--color-ink); }
-  .display { font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+  .display { font-weight: 700; line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
   /* Georgian letters reach further below the line. */
   :lang(ka) .display { line-height: 1.28; letter-spacing: -0.01em; }
   /* Title on a plum panel, sized to its column so long Georgian words stay whole. The column is a container. */
   .plum-title { font-size: clamp(1.25rem, 12cqi, var(--most, 3rem)); }
   :lang(ka) .plum-title { font-size: clamp(1.25rem, 10.5cqi, var(--most, 3rem)); }
   .bg-plum :focus-visible { outline-color: #fff; }
-  .card { background: var(--color-card); border-radius: 1.5rem; padding: 1.25rem; }
+  .card { background: var(--color-card); border-radius: 1.75rem; padding: 1.25rem; }
   .btn, .btn-quiet { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .5rem 1.25rem; font-weight: 600; text-align: center; transition: background-color .15s, border-color .15s, transform .15s; }
   .btn:active, .btn-quiet:active, .chip:active { transform: scale(.97); }
   .btn { background: var(--color-rose); color: var(--color-on); }
@@ -83,17 +90,20 @@
   .chip { display: inline-flex; align-items: center; gap: .5rem; transition: background-color .15s, border-color .15s, transform .15s; min-height: 2.75rem; border-radius: 1.25rem; border: 1px solid var(--color-line); background: var(--color-card); padding: .4rem 1rem; text-align: left; font-size: .925rem; }
   .chip:hover { border-color: var(--color-muted); }
   .chip[aria-pressed="true"] { background: var(--color-blush); border-color: var(--color-rose); box-shadow: inset 0 0 0 1px var(--color-rose); color: var(--color-rose-deep); font-weight: 600; }
-  /* Workout and meal pages are plain white in the light theme, so the photos carry the colour. */
-  .studio::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--color-studio); }
-  .btn-dark { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .5rem 1rem; background: #4c3f45; color: #fff; font-weight: 600; text-align: center; transition: background-color .15s; }
-  .btn-dark:hover { background: #61555b; }
+  .drift { animation: drift 28s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translateX(-14%) } }
+  .swell { animation: swell 9s linear infinite; }
+  @keyframes swell { to { transform: translateX(-50%) } }
+  @media (prefers-reduced-motion: reduce) { .drift, .swell { animation: none } }
+  .btn-dark { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .5rem 1rem; background: #4b3357; color: #fff; font-weight: 600; text-align: center; transition: background-color .15s; }
+  .btn-dark:hover { background: #634873; }
   /* A row that runs past the screen edge on phones. */
   .shelf { display: flex; overflow-x: auto; margin-inline: -1rem; padding: .4rem 1rem; scroll-snap-type: x proximity; scroll-padding-inline: 1rem; scrollbar-width: none; }
   .shelf > * { scroll-snap-align: start; }
   @media (min-width: 48rem) { .shelf { margin-inline: -.4rem; padding-inline: .4rem; } }
   .sheet { width: 100%; max-width: 36rem; max-height: none; margin: auto auto 0; border-radius: 1.75rem 1.75rem 0 0; background: var(--color-card); color: var(--color-ink); overflow: hidden; animation: sheet .4s cubic-bezier(.16, 1, .3, 1); }
   html:has(.sheet[open]) { overflow: hidden; }
-  .sheet::backdrop { background: rgb(42 26 34 / .6); }
+  .sheet::backdrop { background: rgb(37 11 48 / .6); }
   @keyframes sheet { from { transform: translateY(100%) } }
   @media (min-width: 48rem) { .sheet { margin-block: auto; border-radius: 1.75rem; } }
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none } }
@@ -102,7 +112,7 @@
   select.input { appearance: none; padding-right: 2.25rem; text-overflow: ellipsis; background: var(--color-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f7d82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 10l6 6 6-6'/%3E%3C/svg%3E") no-repeat right .75rem center / 1.1rem; }
   .input:hover { border-color: var(--color-muted); }
   .input[aria-invalid="true"] { border-color: var(--color-rose); }
-  .lang-menu { position: absolute; inset: 4rem max(1rem, calc(50vw - 31rem)) auto auto; min-width: 12rem; border-radius: 1.25rem; background: var(--color-card); color: var(--color-ink); padding: .4rem; box-shadow: 0 .75rem 2rem rgb(90 50 61 / .18); }
+  .lang-menu { position: absolute; inset: 4rem max(1rem, calc(50vw - 31rem)) auto auto; min-width: 12rem; border-radius: 1.25rem; background: var(--color-card); color: var(--color-ink); padding: .4rem; box-shadow: 0 .75rem 2rem rgb(61 15 82 / .2); }
   /* A row of choices that scrolls sideways on phones instead of pushing the content down. */
   .scroll-row { display: flex; gap: .5rem; overflow-x: auto; margin-inline: -1rem; padding: .25rem 1rem; scrollbar-width: none; }
   .scroll-row > * { flex-shrink: 0; }

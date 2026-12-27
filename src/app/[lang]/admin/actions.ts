@@ -2,6 +2,7 @@
 import { ObjectId } from "mongodb";
 import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
+import { PAID } from "@/lib/challenges";
 import { db } from "@/lib/db";
 import { endOfDay, isPremium, validUntil, type Premium } from "@/lib/premium";
 
@@ -14,9 +15,20 @@ export async function setPlan(id: string, to: "free" | { until: string | null })
   const user = await users.findOne({ _id }, { projection: { premiumSince: 1, premiumUntil: 1 } });
   if (!user) return false;
   const active = isPremium(user, now);
-  if (to !== "free") await users.updateOne({ _id }, { $set: { premiumUntil: until && endOfDay(until), ...(!active && { premiumSince: now }) } });
+  if (to !== "free") await users.updateOne({ _id }, { $set: { premiumUntil: until && endOfDay(until), ...(!active && { premiumSince: now }) }, $unset: { premiumRequestedAt: "" } });
   // The dates stay, so the list can show when Premium ended.
-  else if (active) await users.updateOne({ _id }, { $set: { premiumUntil: now } });
+  else await users.updateOne({ _id }, { ...(active && { $set: { premiumUntil: now } }), $unset: { premiumRequestedAt: "" } });
   refresh();
   return true;
+}
+
+/** Opens a paid challenge for good, or closes it and answers her request with no. */
+export async function setChallenge(user: string, id: string, open: boolean): Promise<boolean> {
+  await requireAdmin();
+  const c = PAID.find((p) => p.id === id);
+  if (typeof user !== "string" || !ObjectId.isValid(user) || !c || typeof open !== "boolean") return false;
+  const own = `challenges.${c.id}`, asked = `challengesAsked.${c.id}`;
+  const { matchedCount } = await (await db()).collection("user").updateOne({ _id: new ObjectId(user) }, open ? { $set: { [own]: new Date() }, $unset: { [asked]: "" } } : { $unset: { [own]: "", [asked]: "" } });
+  refresh();
+  return matchedCount > 0;
 }

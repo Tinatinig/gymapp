@@ -49,6 +49,12 @@ export function suggest(p: Profile, onPeriod: boolean): { workout: WorkoutChoice
 /** How long a workout can be. Around birth it stays short, because few exercises are allowed. */
 export const minutesFor = (p: Profile): WorkoutChoices["minutes"][] => (stageType(p) ? [15] : [15, 25, 40]);
 
+/** The body area of each session in her week. What she asked for comes every other time, with the rest of the body in between. */
+export const weekAreas = (area: WorkoutChoices["area"], days: number): WorkoutChoices["area"][] => {
+  const rest = (["full", "legs", "upper", "core", "back"] as const).filter((a) => a !== area);
+  return Array.from({ length: days }, (_, i) => (i % 2 ? rest[((i - 1) / 2) % rest.length] : area));
+};
+
 type Part = "warm" | "main" | "cardio" | "stretch";
 /** Picks exercises and doses from her answers and choices, or null when too few exercises fit. */
 export function makeWorkout(profile: Profile, wish: WorkoutChoices, exercises: Exercise[], workouts: Workout[], _id: string, random: Random): Workout | null {

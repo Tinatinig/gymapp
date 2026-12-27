@@ -1,17 +1,21 @@
 import "server-only";
+import { ObjectId } from "mongodb";
 import { headers } from "next/headers";
 import { withSpanish } from "@/content/es";
 import { getUserId } from "./auth";
-import { getMealPlan } from "./content";
-import { col, personalCol, type PersonalDoc, type StoredPlan } from "./db";
-import { makeMeals, makeWorkout, swapFor, swapOptions } from "./personal";
-import { DAILY_LIMIT, SWAP_LIMIT, type PersonalCard, type PersonalError, type PersonalPlan, type PersonalRequest, type SwapOption, type SwapRequest } from "./personal-types";
-import type { CollectionName, Exercise, L } from "./types";
+import { getMealPlan, hasPremium } from "./content";
+import { col, db, personalCol, type PersonalDoc, type StoredPlan } from "./db";
+import { makeMeals, makeWorkout, suggest, swapFor, swapOptions, weekAreas } from "./personal";
+import { DAILY_LIMIT, FULL_LIMIT, SWAP_LIMIT, type FullPlan, type FullRequest, type PersonalCard, type PersonalError, type PersonalPlan, type PersonalRequest, type SwapOption, type SwapRequest } from "./personal-types";
+import { photoOfWorkout } from "./media";
+import { GYM_DAYS } from "./plan";
+import type { Premium } from "./premium";
+import { MEALS, type CollectionName, type Exercise, type L, type Workout } from "./types";
 
 type Result = { id: string } | { error: PersonalError };
 const dayAgo = () => new Date(Date.now() - 86_400_000);
 const usedToday = async (userId: string, swaps = false) =>
-  (await personalCol()).countDocuments({ userId, createdAt: { $gt: dayAgo() }, kind: swaps ? "swap" : { $ne: "swap" }, base: { $exists: false } });
+  (await personalCol()).countDocuments({ userId, createdAt: { $gt: dayAgo() }, kind: swaps ? "swap" : { $in: ["workout", "meals"] }, base: { $exists: false }, part: { $exists: false } });
 
 /** Counted after inserting, so parallel requests cannot pass the limit together. */
 async function add(doc: PersonalDoc) {
@@ -37,6 +41,52 @@ export async function createPersonal(userId: string, { profile, ...made }: Perso
   }
   if (!plan) return { error: "few" };
   return (await add({ _id, userId, kind: made.kind, status: "done", createdAt: new Date(), made, plan })) ? { id: _id } : { error: "limit" };
+}
+
+/** Replaces her last full plan, once the new one is saved. */
+export async function createFull(userId: string, { profile, choices: { area, minutes, place, style } }: FullRequest): Promise<Result> {
+  const [exercises, workouts, dishes] = await Promise.all([all("exercises"), all("workouts"), library()]);
+  const _id = crypto.randomUUID(), mealsId = crypto.randomUUID(), { effort } = suggest(profile, false).workout, plans = await personalCol();
+  const areas = weekAreas(area, profile.days);
+  const week = (GYM_DAYS[profile.days] ?? GYM_DAYS[3]).map((day, i) => { const id = crypto.randomUUID(); return { day, id, workout: makeWorkout(profile, { area: areas[i], minutes, place, effort }, exercises, workouts, id, Math.random) }; });
+  const meals = makeMeals(profile, { days: 7, style, avoid: [] }, dishes, Math.random);
+  if (!meals) return { error: "few" };
+  const doc = { userId, status: "done" as const, createdAt: new Date() }, parts: PersonalDoc[] = [{ ...doc, _id: mealsId, kind: "meals", part: _id, plan: { kind: "meals", ...meals } }];
+  for (const { id, workout } of week) {
+    if (!workout) return { error: "few" };
+    parts.push({ ...doc, _id: id, kind: "workout", part: _id, plan: { kind: "workout", workout } });
+  }
+  // Counted after inserting, so parallel requests cannot pass the limit together.
+  await plans.insertOne({ ...doc, _id, kind: "full", status: "deleted" });
+  if ((await plans.countDocuments({ userId, kind: "full", createdAt: { $gt: dayAgo() } })) > FULL_LIMIT) { await plans.deleteOne({ _id }); return { error: "limit" }; }
+  await plans.insertMany(parts);
+  await plans.updateOne({ _id }, { $set: { status: "done", full: { days: week.map(({ day, id }) => ({ day, id })), meals: mealsId } } });
+  await plans.updateMany({ userId, kind: "full", _id: { $ne: _id } }, { $set: { status: "deleted" }, $unset: { full: "" } });
+  await plans.deleteMany({ userId, part: { $exists: true, $ne: _id } });
+  return { id: _id };
+}
+
+/** Her full plan. Until Premium is `open` only titles and numbers leave the server. */
+export async function getFull(userId: string, open: boolean): Promise<FullPlan | null> {
+  const plans = await personalCol(), doc = await plans.findOne({ userId, kind: "full", status: "done" }, { sort: { createdAt: -1 } });
+  if (!doc?.full) return null;
+  const parts = await plans.find({ userId, part: doc._id }).toArray(), meals = parts.find((p) => p._id === doc.full!.meals)?.plan;
+  if (meals?.kind !== "meals") return null;
+  const first = meals.days[0], shown = new Set<string>();
+  // A picture of one exercise, a new one for each day.
+  const picture = (w: Workout) => { const id = photoOfWorkout({ ...w, items: w.items.filter((i) => !shown.has(i.exercise)) }); if (id) shown.add(id); return id; };
+  return {
+    days: doc.full.days.flatMap(({ day, id }) => {
+      const plan = parts.find((p) => p._id === id)?.plan;
+      return plan?.kind === "workout" ? [{ day, ...(open && { id }), title: plan.workout.title, minutes: plan.workout.minutes, moves: plan.workout.items.length, type: plan.workout.type, photo: picture(plan.workout) }] : [];
+    }),
+    meals: { ...(open && { id: doc.full.meals }), summary: text(meals.summary), days: meals.days.length, first: MEALS.map((meal) => { const { title, photo, kcal, protein, carbs, fat } = meals.recipes[first[meal]]; return { meal, title, photo, kcal, protein, carbs, fat }; }) },
+  };
+}
+
+/** Asking again keeps the first date. */
+export async function askPremium(userId: string) {
+  await (await db()).collection<Premium & { _id: ObjectId }>("user").updateOne({ _id: new ObjectId(userId), premiumRequestedAt: null }, { $set: { premiumRequestedAt: new Date() } });
 }
 
 /** Shows what can replace a dish, or replaces it with the one she picked. */
@@ -75,7 +125,7 @@ const card = ({ _id: id, plan }: PersonalDoc): PersonalCard[] =>
 
 export async function listPersonal(userId: string): Promise<{ items: PersonalCard[]; left: number }> {
   const [docs, used] = await Promise.all([
-    personalCol().then((c) => c.find({ userId, status: "done" }).sort({ createdAt: -1 }).limit(30).toArray()), usedToday(userId)]);
+    personalCol().then((c) => c.find({ userId, status: "done", kind: { $in: ["workout", "meals"] }, part: { $exists: false } }).sort({ createdAt: -1 }).limit(30).toArray()), usedToday(userId)]);
   return { items: docs.flatMap(card), left: Math.max(0, DAILY_LIMIT - used) };
 }
 
@@ -83,7 +133,8 @@ export async function getPersonal(id: string): Promise<PersonalPlan | null> {
   const userId = await getUserId(await headers());
   if (!userId) return null;
   const doc = await (await personalCol()).findOne({ _id: id, userId, status: "done" });
-  if (!doc?.plan) return null;
+  // The parts of a full plan open only with Premium.
+  if (!doc?.plan || (doc.part && !(await hasPremium()))) return null;
   const { plan, made, request = "" } = doc;
   // Plans made before Spanish was added have no `es`.
   if (plan.kind === "meals") return { ...plan, made, request, title: text(plan.title), summary: text(plan.summary), recipes: Object.fromEntries(Object.entries(plan.recipes).map(([k, r]) => [k, withSpanish(r)])) };

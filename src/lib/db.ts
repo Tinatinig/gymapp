@@ -2,7 +2,7 @@ import "server-only";
 import { MongoClient } from "mongodb";
 import type { CollectionName, Collections, L, Lang, Workout } from "./types";
 import type { Meals } from "./personal";
-import type { Choice, PersonalKind } from "./personal-types";
+import type { Choice, FullDay, PersonalKind } from "./personal-types";
 import type { Subscriber } from "./reminders";
 import type { SavedState } from "./state";
 
@@ -32,10 +32,13 @@ export const userStateCol = async () => (await db()).collection<UserStateDoc>("u
 export type StoredPlan = { kind: "workout"; workout: Workout } | ({ kind: "meals"; title: L | string; summary: L | string } & Omit<Meals, "title" | "summary">);
 /** One plan made for her. The plan is present only while the status is "done". */
 export type PersonalDoc = {
-  _id: string; userId: string; /** "swap" only records that a new dish was asked for, for the daily limit. */ kind: PersonalKind | "swap"; status: "done" | "deleted";
+  _id: string; userId: string; /** "swap" only records that a new dish was asked for, for the daily limit. */ kind: PersonalKind | "swap" | /** A training week with meals. Its workouts and meals are documents of their own. */ "full"; status: "done" | "deleted";
   createdAt: Date; plan?: StoredPlan; /** What she chose, to make another one. */ made?: Choice; /** Older plans were made from a text and have it instead. */ request?: string;
   /** The library plan this is a copy of. Copies do not count as new plans. */
   base?: string;
+  /** Set on the workouts and meals of a full plan: the id of that plan. */
+  part?: string;
+  full?: { days: FullDay[]; meals: string };
 };
 // shortcut: no index on userId, add one when there are many thousands of plans
 export const personalCol = async () => (await db()).collection<PersonalDoc>("personal");

@@ -5,7 +5,7 @@ import { mealPlans, recipes } from "../src/content/meals.ts";
 import { workouts } from "../src/content/workouts.ts";
 import { secondsOf } from "../src/lib/duration.ts";
 import { FOOD } from "../src/lib/media.ts";
-import { dayKcal, dishesFor, exercisePool, makeMeals, makeWorkout, minutesFor, swapFor, swapKcal, swapOptions, type Meals } from "../src/lib/personal.ts";
+import { weekAreas, dayKcal, dishesFor, exercisePool, makeMeals, makeWorkout, minutesFor, swapFor, swapKcal, swapOptions, type Meals } from "../src/lib/personal.ts";
 import { AREAS, EFFORTS, PLACES, PLAN_DAYS, STYLES, type MealChoices, type WorkoutChoices } from "../src/lib/personal-types.ts";
 import { partsOf } from "../src/lib/parts.ts";
 import { calories, type Profile } from "../src/lib/plan.ts";
@@ -192,4 +192,9 @@ test("she can choose between many safe dishes, and gets the one she picked", () 
     assert.deepEqual([got._id, got.title, got.kcal], ["new", pick.title, pick.kcal]);
   }
   assert.equal(swapFor(p, { ...wish, avoid: [...wish.avoid] }, library, plan, 0, "lunch", "new", seeded(9), "chicken-rice"), null, "a dish outside her diet is refused");
+});
+
+test("a full week has her body area every other time and a workout for every training day", () => {
+  assert.deepEqual(weekAreas("legs", 6), ["legs", "full", "legs", "upper", "legs", "core"]);
+  assert.deepEqual(weekAreas("full", 2), ["full", "legs"]);
 });

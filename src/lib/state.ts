@@ -1,3 +1,4 @@
+import { findChallenge, TASKS, type ActiveChallenge } from "./challenges.ts";
 import { isDate } from "./dates.ts";
 import type { Profile } from "./plan.ts";
 import { defaultReminders, type ReminderSettings } from "./reminders.ts";
@@ -14,14 +15,14 @@ export const SYMPTOMS = ["cramps", "headache", "bloating", "backache", "breasts"
 export type CheckIn = { flow?: (typeof FLOWS)[number]; mood?: (typeof MOODS)[number]; symptoms: (typeof SYMPTOMS)[number][] };
 export type State = {
   profile: Profile | null; periodDays: string[]; checkIns: Record<string, CheckIn>; logs: Log[]; water: Record<string, number>; waterGoal: number;
-  body: BodyEntry[]; lifts: Lift[]; reminders: ReminderSettings; push: boolean; program: ActiveProgram | null;
+  body: BodyEntry[]; lifts: Lift[]; reminders: ReminderSettings; push: boolean; program: ActiveProgram | null; challenges: ActiveChallenge[];
 };
 /** What an account stores. `push` belongs to one device, so it is never shared. */
 export type SavedState = Omit<State, "push">;
 
 export const emptyState: State = {
   profile: null, periodDays: [], checkIns: {}, logs: [], water: {}, waterGoal: 8, body: [], lifts: [],
-  reminders: defaultReminders, push: false, program: null,
+  reminders: defaultReminders, push: false, program: null, challenges: [],
 };
 export function toSaved(s: State): SavedState {
   const saved: Partial<State> = { ...s };
@@ -29,7 +30,7 @@ export function toSaved(s: State): SavedState {
   return saved as SavedState;
 }
 export const hasData = (s: State) =>
-  !!(s.profile || s.program || s.periodDays.length || s.logs.length || s.body.length || s.lifts.length || Object.keys(s.water).length || Object.keys(s.checkIns).length);
+  !!(s.profile || s.program || s.challenges.length || s.periodDays.length || s.logs.length || s.body.length || s.lifts.length || Object.keys(s.water).length || Object.keys(s.checkIns).length);
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
@@ -87,6 +88,7 @@ export function parseState(input: unknown): SavedState {
     reminders: parseReminders(s.reminders),
     program: str(p.id) && title && Array.isArray(p.week) && p.week.length > 0 && p.week.length <= 14 && p.week.every((w) => str(w)) && num(p.weeks, 1, 52) && num(p.done, 0, 1000)
       ? { id: p.id, title, week: p.week as string[], weeks: p.weeks, done: p.done } : null,
+    challenges: rows(s.challenges, 20, (r) => { const k = rec(r.ticks), done = Array.isArray(k.done) ? k.done : []; return str(r.id) && findChallenge(r.id) ? { id: r.id, days: Array.isArray(r.days) ? [...new Set(r.days.filter(isDate))].sort().slice(-100) : [], ticks: { date: isDate(k.date) ? k.date : "", done: TASKS.filter((x) => done.includes(x)) } } : null; }),
   };
 }
 
@@ -101,6 +103,12 @@ export function mergeStates(a: SavedState, b: SavedState): SavedState {
   const byDate = (x: { date: string }, y: { date: string }) => x.date.localeCompare(y.date);
   return {
     profile: a.profile ?? b.profile, program: a.program ?? b.program,
+    challenges: [...a.challenges.map((x) => {
+      const y = b.challenges.find((c) => c.id === x.id);
+      if (!y) return x;
+      const [last, other] = x.ticks.date >= y.ticks.date ? [x.ticks, y.ticks] : [y.ticks, x.ticks];
+      return { ...x, days: [...new Set([...x.days, ...y.days])].sort(), ticks: last.date === other.date ? { date: last.date, done: [...new Set([...last.done, ...other.done])] } : last };
+    }), ...b.challenges.filter((y) => !a.challenges.some((x) => x.id === y.id))],
     // Defaults are not a choice she made, so a side without a profile does not decide settings.
     ...(a.profile || !b.profile ? { reminders: a.reminders, waterGoal: a.waterGoal } : { reminders: b.reminders, waterGoal: b.waterGoal }),
     periodDays: [...new Set([...a.periodDays, ...b.periodDays])].sort(), checkIns: { ...b.checkIns, ...a.checkIns }, water,

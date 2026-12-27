@@ -7,13 +7,14 @@ import { cycleInfo } from "@/lib/cycle";
 import { today } from "@/lib/dates";
 import type { Key } from "@/lib/i18n";
 import { minutesFor, suggest } from "@/lib/personal";
-import { AREAS, DAILY_LIMIT, EFFORTS, MINUTES, PLACES, PLAN_DAYS, STYLES, type Choice, type MealChoices, type PersonalCard, type PersonalError, type PersonalKind, type PersonalRequest, type WorkoutChoices } from "@/lib/personal-types";
+import { AREAS, DAILY_LIMIT, EFFORTS, PLACES, PLAN_DAYS, STYLES, type Choice, type MealChoices, type PersonalCard, type PersonalError, type PersonalKind, type PersonalRequest, type WorkoutChoices } from "@/lib/personal-types";
 import { calories, programGoal, programsFor, type Profile } from "@/lib/plan";
 import { useStore, type State } from "@/lib/store";
 import { ALLERGENS, type Program, type Workout } from "@/lib/types";
 import { useApp } from "./context";
 import { Cover, Food } from "./media";
-import { Choices, Icon, LockPanel, PageHead, Skeleton } from "./ui";
+import { PremiumCard } from "./premium";
+import { Choices, Icon, PageHead, Skeleton } from "./ui";
 import { list, ProgramCard } from "./workout-bits";
 
 const ERRORS: Record<Exclude<PersonalError, "few">, Key> = { signIn: "peSignIn", locked: "lockedText", invalid: "peInvalid", limit: "peLimit", failed: "peFailed" };
@@ -67,13 +68,13 @@ export function MakeAnother({ made }: { made: Choice }) {
   return <div className="grid gap-3"><button type="button" className="btn-quiet justify-self-start" disabled={!!busy} onClick={() => make(made, profile)}><Icon name="swap" size={18} />{t("pAnother")}</button>{note}</div>;
 }
 
-const KINDS = [["meals", "pMealPlan", "pMealsGet"], ["workout", "pWorkout", "pWorkoutGet"]] as const;
+const KINDS = [["meals", "pMealPlan"], ["workout", "pWorkout"]] as const;
 const Picture = ({ kind, className }: { kind: PersonalKind; className: string }) => (kind === "meals" ? <Food eager id="salmon-vegetables" className={className} /> : <Cover name="home" className={className} />);
 
 const onPeriod = (s: State, p: Profile) => p.maternity === "none" && cycleInfo(s.periodDays, p, today())?.phase === "menstrual";
 
-/** What suits her answers: a program, and a personal workout and meal plan. Without `make` the last two are locked. */
-function Suggested({ s, p, programs, workouts, make, busy }: { s: State; p: Profile; programs: Program[]; workouts: Workout[]; make?: (c: Choice) => void; busy?: boolean }) {
+/** What suits her answers: a program, and a personal workout and meal plan. */
+function Suggested({ s, p, programs, workouts, make, busy }: { s: State; p: Profile; programs: Program[]; workouts: Workout[]; make: (c: Choice) => void; busy: boolean }) {
   const { t, lang, unlocked } = useApp();
   const { workout, meals } = suggest(p, onPeriod(s, p)), kcal = calories(p);
   const program = programsFor(p, programs, workouts, unlocked)[0];
@@ -88,37 +89,14 @@ function Suggested({ s, p, programs, workouts, make, busy }: { s: State; p: Prof
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         {([["workout", "sugWorkout", workout], ["meals", "sugMeals", meals]] as const).map(([kind, title, choices]) => (
           <section key={kind} className="flex flex-col overflow-hidden rounded-[2rem] bg-card">
-            <div className="relative"><Picture kind={kind} className="h-44 w-full" />{!make && <span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span>}</div>
+            <div className="relative"><Picture kind={kind} className="h-44 w-full" /></div>
             <div className="flex flex-1 flex-col items-start gap-4 p-5"><h3 className="display text-xl">{t(title)}</h3>
               <ul className="flex flex-wrap gap-1.5">{tags[kind].map((o) => <li key={o} className="tag">{o}</li>)}</ul>
-              {make && <button type="button" className="btn mt-auto" disabled={busy} onClick={() => make({ kind, choices } as Choice)}>{t("sugMake")}</button>}</div>
+              <button type="button" className="btn mt-auto" disabled={busy} onClick={() => make({ kind, choices } as Choice)}>{t("sugMake")}</button></div>
           </section>))}
       </div>
-      {!make && <div className="mt-5"><LockPanel t={t} lang={lang} /></div>}
       {program && <div className="mt-8"><h2 className="display mb-3 text-2xl">{t("yourProgram")}</h2><div className="max-w-md"><ProgramCard p={program} first={workouts.find((w) => w._id === program.week[0])} locked={program.premium && !unlocked} lang={lang} t={t} /></div></div>}
     </section>
-  );
-}
-
-/** What both generators offer, for women without Premium. */
-function Preview() {
-  const { t, lang } = useApp();
-  const offers: Record<PersonalKind, string[]> = {
-    meals: [...PLAN_DAYS.map((n) => t("pDays", { n })), t("ps_quick"), t("ps_protein"), t("changeDish")],
-    workout: [...AREAS.map((a) => t(`pa_${a}`)), ...MINUTES.map((n) => `${n} ${t("min")}`), t("pl_gym")],
-  };
-  return (
-    <div className="grid gap-5">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {KINDS.map(([kind, title, text]) => (
-          <section key={kind} className="overflow-hidden rounded-[2rem] bg-card">
-            <div className="relative"><Picture kind={kind} className="h-48 w-full" /><span className="absolute top-3 right-3 flex items-center gap-1 day rounded-full bg-white px-2.5 py-1 text-sm"><Icon name="lock" size={16} />{t("premium")}</span></div>
-            <div className="p-5"><h2 className="display text-2xl">{t(title)}</h2><p className="mt-1">{t(text)}</p>
-              <ul className="mt-4 flex flex-wrap gap-1.5">{offers[kind].map((o) => <li key={o} className="tag">{o}</li>)}</ul></div>
-          </section>))}
-      </div>
-      <LockPanel t={t} lang={lang} />
-    </div>
   );
 }
 
@@ -131,9 +109,9 @@ export function Personal({ workouts, programs }: { workouts: Workout[]; programs
   );
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHead title={t("madeForYou")} text={t(unlocked ? "madeText" : "pSoon")} />
+      <PageHead title={t("madeForYou")} text={t("madeText")} />
       {!s || isPending ? <Skeleton label={t("loading")} />
-        : !unlocked ? s.profile ? <Suggested s={s} p={s.profile} {...{ programs, workouts }} /> : <Preview />
+        : !unlocked ? <PremiumCard />
         : !data ? gate("pSignIn", "sign-in", "signIn")
         : !s.profile ? gate("pProfile", "onboarding", "start")
         : <Maker key={data.user.id} s={s} profile={s.profile} {...{ programs, workouts }} />}

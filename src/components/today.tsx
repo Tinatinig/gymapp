@@ -10,10 +10,13 @@ import { CLIPS } from "@/lib/media";
 import { suitable, weeklyPlan } from "@/lib/plan";
 import { useStore, useToday, type State } from "@/lib/store";
 import type { Lang, Program, Workout } from "@/lib/types";
+import { ChallengeToday } from "./challenges";
 import { useApp } from "./context";
 import { CycleRing, PHASE_COLOR, RingDays } from "./cycle-ring";
 import { DishCard, DishSheet, type OpenDish } from "./dish";
+import { Feed } from "./feed";
 import { Cover, WorkoutPhoto } from "./media";
+import { Offers } from "./offers";
 import { Icon, Skeleton } from "./ui";
 import { WaterCard } from "./water";
 import { ProgramCard } from "./workout-bits";
@@ -50,6 +53,8 @@ function Welcome({ s, date, workouts, programs, dishes, dishCount }: WelcomeCont
         </div>
         <p className="mt-4 text-sm text-muted">{t("localNote")}</p>
       </section>
+      <Feed s={s} date={date} dishes={dishes} className="mt-12 sm:mt-16" />
+      <Offers s={s} className="mt-12 sm:mt-16" />
       <div className="mt-10 sm:mt-14"><WaterCard s={s} date={date} wide /></div>
       {programs.length > 0 && <section className="mt-16 sm:mt-24" aria-labelledby="wp"><h2 id="wp" className="display mb-5 text-3xl sm:text-4xl">{t("welcomePrograms")}</h2>
         <div className="shelf gap-4">{programs.map((p) => <div key={p._id} className="w-[78%] shrink-0 sm:w-80"><ProgramCard p={p} first={workouts.find((w) => w._id === p.week[0])} locked={false} lang={lang} t={t} /></div>)}</div></section>}
@@ -86,7 +91,7 @@ export function Today({ workouts, welcome }: { workouts: Workout[]; welcome: Wel
   const { t, lang, unlocked } = useApp();
   const date = useToday();
   if (!s) return <Skeleton label={t("loading")} />;
-  if (!s.profile && !s.program && !s.logs.length) return <Welcome {...welcome} {...{ s, date, workouts }} />;
+  if (!s.profile && !s.program && !s.challenges.length && !s.logs.length) return <Welcome {...welcome} {...{ s, date, workouts }} />;
   const pick = pickToday(s, workouts, date, unlocked, t, lang);
   const done = s.logs.find((l) => l.date === date);
   const info = s.profile?.maternity === "pregnant" ? null : cycleInfo(s.periodDays, s.profile ?? { cycleLength: 28, periodLength: 5 }, date);
@@ -112,7 +117,8 @@ export function Today({ workouts, welcome }: { workouts: Workout[]; welcome: Wel
             ) : <><h2 className="display text-3xl">{t("restDay")}</h2><p className="text-ink/80">{t("restDayText")}</p><Link href={`/${lang}/workouts`} className="btn-quiet mt-2 justify-self-start">{t("browseFirst")}</Link></>}
           </div>
         </section>
-        <section className="card max-md:order-last" aria-labelledby="wk">
+        <ChallengeToday s={s} now={date} />
+        <section className="card" aria-labelledby="wk">
           <div className="flex items-center justify-between"><h2 id="wk" className="font-semibold">{t("thisWeek")}</h2><Link href={`/${lang}/plan`} className="inline-flex min-h-11 items-center text-sm font-semibold text-rose">{t("weeklyPlan")}</Link></div>
           <p className="text-sm">{trained >= goal ? t("weekDone") : t("weekLeft", { n: goal - trained })}</p>
           <ol className="mt-1 grid grid-cols-7 gap-1 text-center text-xs text-muted">
@@ -136,6 +142,8 @@ export function Today({ workouts, welcome }: { workouts: Workout[]; welcome: Wel
             : <div><h2 className="display text-xl">{t("addCycle")}</h2><p className="mt-1 mb-4 text-muted">{t("addCycleText")}</p><Link className="btn-quiet" href={`/${lang}/cycle`}>{t("addCycle")}</Link></div>}
         </section>
       </div>
+      <Feed s={s} date={date} dishes={welcome.dishes} className="mt-6 md:col-span-2" />
+      <Offers s={s} className="mt-6 md:col-span-2" />
     </div>
   );
 }

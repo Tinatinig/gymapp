@@ -7,7 +7,7 @@ const KEY = "nami:theme";
 export const themeScript = `(function(){var d=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)");
 function apply(){var t=null;try{t=localStorage.getItem("${KEY}")}catch(e){}
 var k=t==="dark"||(t!=="light"&&q.matches);d.dataset.theme=k?"dark":"light";
-document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=k?"#171114":"#f8efee"});
+document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=k?"#150a1d":"#fdf8fc"});
 dispatchEvent(new Event("themechange"))}
 window.applyTheme=apply;apply();q.addEventListener("change",apply);addEventListener("storage",apply);document.addEventListener("DOMContentLoaded",apply)})()`;
 declare global { interface Window { applyTheme?: () => void } }

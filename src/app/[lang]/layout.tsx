@@ -13,7 +13,7 @@ import "../globals.css";
 const sans = Google_Sans({ subsets: ["georgian", "latin"], variable: "--font-google-sans", adjustFontFallback: false });
 
 export const generateStaticParams = () => LANGS.map((lang) => ({ lang }));
-export const viewport: Viewport = { themeColor: "#f8efee", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#fdf8fc", viewportFit: "cover" };
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;

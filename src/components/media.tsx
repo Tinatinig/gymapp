@@ -10,9 +10,10 @@ export const Cover = ({ name, className = "" }: { name: WorkoutType; className?:
 
 /** Every workout has its own photo, usually one of its exercises. */
 export const WorkoutPhoto = ({ w, className = "" }: { w: Pick<Workout, "_id" | "type" | "items">; className?: string }) => {
-  const id = photoOfWorkout(w);
-  return id ? <img src={`/media/moves/${id}.jpg`} alt="" className={`w-full bg-blush object-cover ${className}`} /> : <Cover name={w.type} className={className} />;
+  return <MovePhoto id={photoOfWorkout(w)} type={w.type} className={className} />;
 };
+export const MovePhoto = ({ id, type, className = "" }: { id?: string; type: WorkoutType; className?: string }) =>
+  id ? <img src={`/media/moves/${id}.jpg`} alt="" className={`w-full bg-blush object-cover ${className}`} /> : <Cover name={type} className={className} />;
 
 /** Photo of a dish. Recipes added later without a photo show nothing. */
 export const Food = ({ id, className = "", eager }: { id?: string; className?: string; /** For a photo at the top of a page. */ eager?: boolean }) =>

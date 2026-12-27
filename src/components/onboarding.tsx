@@ -9,7 +9,7 @@ import { ALLERGENS, DIETS, EQUIPMENT, LEVELS } from "@/lib/types";
 import { useApp } from "./context";
 import { Choices, Skeleton } from "./ui";
 
-const RANGES = { age: [13, 90], height: [130, 210], weight: [35, 200], cycleLength: [21, 45], periodLength: [2, 10] } as const;
+export const RANGES = { age: [13, 90], height: [130, 210], weight: [35, 200], cycleLength: [21, 45], periodLength: [2, 10] } as const;
 type NumKey = keyof typeof RANGES;
 const TOTAL = 5;
 
@@ -58,7 +58,7 @@ function Form({ s }: { s: State }) {
         ...(!s.body.length && { body: [{ date, kg: profile.weight }] }),
       };
     });
-    router.push(s.profile ? `/${lang}` : `/${lang}/personal`);
+    router.push(s.profile ? `/${lang}` : `/${lang}/premium`);
   }
 
   return (
