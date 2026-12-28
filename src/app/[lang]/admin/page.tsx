@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { AdminSwitch } from "@/components/admin-switch";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PlanEditor } from "@/components/plan-editor";
 import { Icon, PageHead } from "@/components/ui";
@@ -59,10 +60,11 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
             <div className="flex min-w-0 items-center gap-3">
               <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-blush font-semibold text-rose-deep">{[...(u.name || u.email)][0].toUpperCase()}</span>
               <div className="min-w-0"><p className="font-semibold wrap-anywhere">{u.name || u.email}{u.isNew && <span className="tag ml-2">{t("aNew")}</span>}{u.role && <span className="tag ml-2">{t(u.role === "owner" ? "aOwner" : "aAdmin")}</span>}</p>
-                <a href={`mailto:${u.email}`} className="block py-1 text-sm text-rose wrap-anywhere hover:underline">{u.email}</a></div>
+                <a href={`mailto:${u.email}`} className="block py-1 text-sm text-rose wrap-anywhere hover:underline">{u.email}</a>
+                {viewer.admin === "owner" && u.role !== "owner" && <AdminSwitch id={u.id} name={u.name || u.email} on={!!u.role} verified={u.emailVerified} />}</div>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 pl-14 md:contents">
-              <Cell label={t("aPlan")}><PlanEditor id={u.id} name={u.name || u.email} plan={u.plan} challenges={u.challenges} admin={viewer.admin === "owner" ? { role: u.role, verified: u.emailVerified } : undefined} /></Cell>
+              <Cell label={t("aPlan")}><PlanEditor id={u.id} name={u.name || u.email} plan={u.plan} challenges={u.challenges} /></Cell>
               <Cell label={t("aFrom")} sub={u.signupDevice}>{[u.signupCity, u.signupCountry && countries.of(u.signupCountry)].filter(Boolean).join(", ") || t("aUnknown")}</Cell>
               <Cell label={t("aJoined")} sub={`${clock.format(u.createdAt)}, ${u.google ? "Google" : t("email").toLowerCase()}`}>{day.format(u.createdAt)}</Cell>
               <Cell label={t("aSeen")} sub={u.seen && clock.format(u.seen)}>{u.seen ? day.format(u.seen) : t("aSignedOut")}</Cell>

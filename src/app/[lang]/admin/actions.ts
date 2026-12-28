@@ -43,7 +43,7 @@ export async function setAdmin(id: string, on: boolean): Promise<boolean> {
   if (typeof id !== "string" || !ObjectId.isValid(id) || typeof on !== "boolean") return false;
   const users = (await db()).collection<{ _id: ObjectId; email: string; emailVerified: boolean; adminSince?: Date }>("user"), _id = new ObjectId(id);
   const user = await users.findOne({ _id }, { projection: { email: 1, emailVerified: 1 } });
-  if (!user || adminRole(user, process.env.ADMIN_EMAIL) === "owner" || (on && !user.emailVerified)) return false;
+  if (!user || adminRole(user, process.env.ADMIN_EMAIL) === "owner") return false;
   await users.updateOne({ _id }, on ? { $set: { adminSince: new Date() } } : { $unset: { adminSince: "" } });
   refresh();
   return true;

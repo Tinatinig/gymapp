@@ -20,7 +20,7 @@ export async function listUsers({ q, show, page, oldest }: { q: string; show: Sh
   const active: Filter<UserDoc> = { premiumSince: { $type: "date" }, $or: [{ premiumUntil: null }, { premiumUntil: { $gt: now } }] };
   const only: Record<Show, Filter<UserDoc>> = { all: {}, asked: { $or: [{ premiumRequestedAt: { $type: "date" } }, ...PAID.map((c) => ({ [`challengesAsked.${c.id}`]: { $type: "date" } }))] } as Filter<UserDoc>, premium: active, free: { $nor: [active] }, new: { createdAt: { $gt: since } },
     // The same rule as adminRole.
-    admins: { emailVerified: true, $or: [{ adminSince: { $type: "date" } }, { email: { $in: ownerEmails(process.env.ADMIN_EMAIL) } }] } };
+    admins: { $or: [{ adminSince: { $type: "date" } }, { emailVerified: true, email: { $in: ownerEmails(process.env.ADMIN_EMAIL) } }] } };
   const text = { $regex: q.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
   const match = (s: Show): Filter<UserDoc> => ({ $and: [only[s], q ? { $or: [{ name: text }, { email: text }] } : {}] }), order = oldest ? 1 : -1;
   const [counts, docs] = await Promise.all([

@@ -310,7 +310,8 @@ test("only the admin's verified account gets into the admin page", () => {
   assert.equal(adminRole(user("second@example.com", false), two), undefined);
   const given = { adminSince: new Date() };
   assert.equal(adminRole({ ...user("other@example.com", true), ...given }, admin), "admin");
-  assert.equal(adminRole({ ...user("other@example.com", false), ...given }, admin), undefined);
+  assert.equal(adminRole({ ...user("other@example.com", false), ...given }, admin), "admin");
+  assert.equal(adminRole({ ...user("boss@example.com", false), adminSince: null }, admin), undefined);
   assert.equal(adminRole({ ...user("boss@example.com", true), ...given }, admin), "owner");
   for (const unset of [undefined, "", " "]) assert.equal(adminRole(user("", true), unset), undefined);
 });
