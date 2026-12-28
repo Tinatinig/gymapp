@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { setChallenge, setPlan } from "@/app/[lang]/admin/actions";
+import { setAdmin, setChallenge, setPlan } from "@/app/[lang]/admin/actions";
 import { findChallenge } from "@/lib/challenges";
 import { formatDate } from "@/lib/i18n";
 import { addMonths, adminDay, type PlanInfo } from "@/lib/premium";
@@ -9,7 +9,9 @@ import { Sheet } from "./sheet";
 
 /** A user's plan in the admin list, and the window that changes it. */
 type Owned = { id: string; open?: string; asked?: string }[];
-export function PlanEditor({ id, name, plan, challenges }: { id: string; name: string; plan: PlanInfo; challenges: Owned }) {
+/** Given only to an owner, who chooses the admins. */
+type AdminState = { role?: "owner" | "admin"; verified: boolean };
+export function PlanEditor({ id, name, plan, challenges, admin }: { id: string; name: string; plan: PlanInfo; challenges: Owned; admin?: AdminState }) {
   const { t, lang } = useApp();
   const [open, setOpen] = useState(false);
   const date = (iso: string) => `${formatDate(iso, lang)} ${iso.slice(0, 4)}`;
@@ -20,7 +22,7 @@ export function PlanEditor({ id, name, plan, challenges }: { id: string; name: s
     {plan.asked && <span className="block font-semibold text-rose-deep">{t("aAskedOn", { date: date(plan.asked) })}</span>}
     {challenges.map((c) => (c.open || c.asked) && <span key={c.id} className={`block ${c.open ? "" : "font-semibold text-rose-deep"}`}>{findChallenge(c.id)?.title[lang]}: {c.open ? t("aOpened") : t("aAskedShort", { date: date(c.asked!) })}</span>)}
     <button type="button" aria-haspopup="dialog" aria-label={`${t("aChange")}: ${name}`} onClick={() => setOpen(true)} className="flex min-h-11 items-center text-left font-semibold text-rose hover:underline">{t("aChange")}</button>
-    {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><Editor {...{ id, name, plan, date }} onDone={() => setOpen(false)} /><ChallengeRights {...{ id, challenges, date }} /></Sheet>}
+    {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><Editor {...{ id, name, plan, date }} onDone={() => setOpen(false)} /><ChallengeRights {...{ id, challenges, date }} />{admin && <AdminRights {...{ id, name, admin }} />}</Sheet>}
   </>;
 }
 
@@ -77,6 +79,25 @@ function ChallengeRights({ id, challenges, date }: { id: string; challenges: Own
           {!c.open && <button type="button" className="btn" disabled={busy} onClick={() => send(c.id, true)}>{t("aOpen")}</button>}
           {(c.open || c.asked) && <button type="button" className="btn-quiet" disabled={busy} onClick={() => { if (!c.open || confirm(t("aCloseSure"))) send(c.id, false); }}>{t(c.open ? "aClose" : "aDecline")}</button>}</li>); })}</ul>
       <p role="alert" className={failed ? "text-sm font-semibold text-rose-deep" : "hidden"}>{failed && t("aPlanFailed")}</p>
+    </section>
+  );
+}
+
+function AdminRights({ id, name, admin: { role, verified } }: { id: string; name: string; admin: AdminState }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false), on = !!role;
+  async function send() {
+    if (!confirm(t(on ? "aAdminOffSure" : "aAdminOnSure", { name }))) return;
+    setBusy(true); setFailed(false);
+    setFailed(!(await setAdmin(id, !on).catch((e) => { console.error(e); return false; })));
+    setBusy(false);
+  }
+  return (
+    <section aria-labelledby="ad-h" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="min-w-0 flex-1 basis-40"><h3 id="ad-h" className="font-semibold">{t("aAdminAccess")}</h3>
+        <p className="text-sm text-muted">{t(role === "owner" ? "aOwnerText" : on ? "aAdminOn" : verified ? "aAdminOff" : "aAdminGoogle")}</p></div>
+      {role !== "owner" && (on || verified) && <button type="button" className={on ? "btn-quiet" : "btn"} disabled={busy} onClick={send}>{t(on ? "aTurnOff" : "aTurnOn")}</button>}
+      <p role="alert" className={failed ? "w-full text-sm font-semibold text-rose-deep" : "hidden"}>{failed && t("ctFailed")}</p>
     </section>
   );
 }

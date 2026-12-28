@@ -1,7 +1,8 @@
 "use server";
 import { ObjectId } from "mongodb";
 import { refresh } from "next/cache";
-import { requireAdmin } from "@/lib/admin";
+import { getViewer, requireAdmin } from "@/lib/admin";
+import { adminRole } from "@/lib/admin-access";
 import { PAID } from "@/lib/challenges";
 import { isPhotoId, signed } from "@/lib/cloudinary";
 import { db } from "@/lib/db";
@@ -34,6 +35,18 @@ export async function setChallenge(user: string, id: string, open: boolean): Pro
   const { matchedCount } = await (await db()).collection("user").updateOne({ _id: new ObjectId(user) }, open ? { $set: { [own]: new Date() }, $unset: { [asked]: "" } } : { $unset: { [own]: "", [asked]: "" } });
   refresh();
   return matchedCount > 0;
+}
+
+/** Turns admin access on or off. Only an owner can do this, and owners themselves cannot be changed here. */
+export async function setAdmin(id: string, on: boolean): Promise<boolean> {
+  if ((await getViewer())?.admin !== "owner") return false;
+  if (typeof id !== "string" || !ObjectId.isValid(id) || typeof on !== "boolean") return false;
+  const users = (await db()).collection<{ _id: ObjectId; email: string; emailVerified: boolean; adminSince?: Date }>("user"), _id = new ObjectId(id);
+  const user = await users.findOne({ _id }, { projection: { email: 1, emailVerified: 1 } });
+  if (!user || adminRole(user, process.env.ADMIN_EMAIL) === "owner" || (on && !user.emailVerified)) return false;
+  await users.updateOne({ _id }, on ? { $set: { adminSince: new Date() } } : { $unset: { adminSince: "" } });
+  refresh();
+  return true;
 }
 
 export async function setMessageDone(id: string, done: boolean): Promise<boolean> {

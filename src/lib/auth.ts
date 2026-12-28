@@ -2,7 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { customSession } from "better-auth/plugins";
-import { isAdminUser } from "./admin-access";
+import { adminRole } from "./admin-access";
 import { db, personalCol, userStateCol } from "./db";
 import { messagesCol } from "./messages";
 import { canTry, isPremium, onTrial, type Premium } from "./premium";
@@ -27,7 +27,7 @@ async function create() {
     // Serverless instances do not share memory, so attempts are counted in the database.
     rateLimit: { storage: "database" },
     // Tells the browser whether to show the admin link and premium parts. The server checks both again.
-    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: isAdminUser(user, process.env.ADMIN_EMAIL), premium: isPremium(user as typeof user & Premium), asked: !!(user as Premium).premiumRequestedAt, canTry: canTry(user as Premium), trial: onTrial(user as Premium) }, session }))],
+    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: adminRole(user as Parameters<typeof adminRole>[0], process.env.ADMIN_EMAIL), premium: isPremium(user as typeof user & Premium), asked: !!(user as Premium).premiumRequestedAt, canTry: canTry(user as Premium), trial: onTrial(user as Premium) }, session }))],
     databaseHooks: { user: { create: { before: async (user, ctx) => ({ data: { ...user, ...signupInfo(ctx?.headers) } }) } } },
     user: {
       // For the admin page. Set by the server only, never by the browser.
@@ -35,6 +35,8 @@ async function create() {
         signupCountry: { type: "string", required: false, input: false, returned: false },
         signupCity: { type: "string", required: false, input: false, returned: false },
         signupDevice: { type: "string", required: false, input: false, returned: false },
+        // Set on the admin page by an owner. See admin-access.ts.
+        adminSince: { type: "date", required: false, input: false },
         // Set on the admin page. See premium.ts.
         premiumSince: { type: "date", required: false, input: false },
         premiumUntil: { type: "date", required: false, input: false },

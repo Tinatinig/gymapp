@@ -12,7 +12,7 @@ npm run dev:db    # local MongoDB with starter content; keep it running
 npm run dev       # in a second terminal, http://localhost:3000
 ```
 
-The admin page is part of the site, at `/en/admin`. The admin sees a link to it in the menu. It lists users with their contact and sign-up details, and gives, extends or ends Premium for each of them. Only the Google accounts in `ADMIN_EMAIL` can open it (several emails: put commas between them). The country and city are known only for accounts made on Vercel. Content is edited at `/admin/exercises`, `/admin/workouts`, `/admin/programs`, `/admin/recipes` and `/admin/mealPlans`.
+The admin page is part of the site, at `/en/admin`. The admin sees a link to it in the menu. It lists users with their contact and sign-up details, and gives, extends or ends Premium for each of them. The Google accounts in `ADMIN_EMAIL` are the owners (several emails: put commas between them). An owner can always open it, and turns admin access on or off for other verified accounts in the same window as Premium. The Admins tab lists everyone who has access. The country and city are known only for accounts made on Vercel. Content is edited at `/admin/exercises`, `/admin/workouts`, `/admin/programs`, `/admin/recipes` and `/admin/mealPlans`.
 
 | Command | What it does |
 | --- | --- |

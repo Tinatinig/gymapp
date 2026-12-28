@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
 import { isPhotoId, sign } from "../src/lib/cloudinary.ts";
-import { isAdminUser } from "../src/lib/admin-access.ts";
+import { adminRole } from "../src/lib/admin-access.ts";
 import { addMonths, canTry, endOfDay, isPremium, onTrial, planInfo, startTrial, validUntil } from "../src/lib/premium.ts";
 import { themeScript } from "../src/lib/theme.ts";
 import { deviceOf, signupInfo } from "../src/lib/signup.ts";
@@ -299,16 +299,20 @@ test("the weekly gym plan ends sessions with cardio to lose weight and stays wit
 });
 test("only the admin's verified account gets into the admin page", () => {
   const admin = "boss@example.com", user = (email: string, emailVerified: boolean) => ({ email, emailVerified });
-  assert.equal(isAdminUser(user("boss@example.com", true), admin), true);
-  assert.equal(isAdminUser(user("Boss@Example.com", true), ` ${admin} `), true);
+  assert.equal(adminRole(user("boss@example.com", true), admin), "owner");
+  assert.equal(adminRole(user("Boss@Example.com", true), ` ${admin} `), "owner");
   // Anyone can sign up with a password and this address.
-  assert.equal(isAdminUser(user("boss@example.com", false), admin), false);
-  assert.equal(isAdminUser(user("other@example.com", true), admin), false);
-  assert.equal(isAdminUser(null, admin), false);
+  assert.equal(adminRole(user("boss@example.com", false), admin), undefined);
+  assert.equal(adminRole(user("other@example.com", true), admin), undefined);
+  assert.equal(adminRole(null, admin), undefined);
   const two = `${admin}, second@example.com,`;
-  for (const [email, is] of [["boss@example.com", true], ["Second@example.com", true], ["other@example.com", false], ["second@example.co", false], ["", false]] as const) assert.equal(isAdminUser(user(email, true), two), is);
-  assert.equal(isAdminUser(user("second@example.com", false), two), false);
-  for (const unset of [undefined, "", " "]) assert.equal(isAdminUser(user("", true), unset), false);
+  for (const [email, is] of [["boss@example.com", "owner"], ["Second@example.com", "owner"], ["other@example.com", undefined], ["second@example.co", undefined], ["", undefined]] as const) assert.equal(adminRole(user(email, true), two), is);
+  assert.equal(adminRole(user("second@example.com", false), two), undefined);
+  const given = { adminSince: new Date() };
+  assert.equal(adminRole({ ...user("other@example.com", true), ...given }, admin), "admin");
+  assert.equal(adminRole({ ...user("other@example.com", false), ...given }, admin), undefined);
+  assert.equal(adminRole({ ...user("boss@example.com", true), ...given }, admin), "owner");
+  for (const unset of [undefined, "", " "]) assert.equal(adminRole(user("", true), unset), undefined);
 });
 test("sign-up details come from the request", () => {
   const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1";
