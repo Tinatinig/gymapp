@@ -146,8 +146,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <Waves />
       <header className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 md:sticky md:top-3 md:z-20 md:mt-3 topbar md:max-lg:gap-1 md:grid md:w-[calc(100%-1.5rem)] md:grid-cols-[1fr_auto_1fr] md:rounded-full md:py-2 md:pr-2.5 md:pl-3">
-        <Link href={`/${lang}`} className="display mr-auto flex min-h-11 items-center gap-2.5 text-[clamp(1.2rem,6.6vw,1.7rem)] text-rose md:text-[1.3rem] lg:text-[1.55rem]">
-          <span aria-hidden="true" className="hidden size-10 place-items-center rounded-full bg-rose text-on lg:grid"><svg viewBox="0 0 24 24" className="size-6" fill="currentColor"><path d="M12 3c3.8 4.9 5.8 8 5.8 11a5.8 5.8 0 0 1-11.6 0c0-3 2-6.1 5.8-11z" /></svg></span>{APP_NAME}</Link>
+        <Link href={`/${lang}`} className="display mr-auto flex min-h-11 items-center gap-2 lg:gap-2.5 text-[clamp(1.2rem,6.6vw,1.7rem)] text-rose md:text-[1.3rem] lg:text-[1.55rem]">
+          {/* An F that is also a woman stretching. The same drawing is in public/icon.svg. */}
+          <span aria-hidden="true" className="hidden size-8 shrink-0 rounded-[.55rem] bg-rose text-on min-[360px]:block md:hidden lg:block lg:size-10 lg:rounded-xl"><svg viewBox="0 0 48 48" fill="currentColor"><path d="M12 41V20A13 13 0 0 1 25 7H36V7.5A9.5 9.5 0 0 1 26.5 17H25A3 3 0 0 0 22 20V31.5A9.5 9.5 0 0 1 12.5 41ZM30.5 20A5.5 5.5 0 1 0 30.5 31A5.5 5.5 0 1 0 30.5 20Z" /></svg></span>{APP_NAME}</Link>
         <Suspense><Tabs /></Suspense>
         <div className="ml-auto flex items-center">
           <Suspense><AdminLink /></Suspense>

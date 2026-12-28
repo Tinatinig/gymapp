@@ -62,7 +62,8 @@
 @layer base {
   html { color-scheme: light; scroll-padding-top: 5rem; accent-color: var(--color-rose); scrollbar-color: var(--color-edge) transparent; }
   html { background: var(--color-bg); }
-  body { min-height: 100dvh; color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; caret-color: var(--color-rose); }
+  /* The welcome feed is as wide as the window, scrollbar included. */
+  body { overflow-x: clip; min-height: 100dvh; color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; caret-color: var(--color-rose); }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-rose); color: var(--color-on); }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
@@ -142,19 +143,39 @@
   @keyframes goal-in { from { transform: scale(.3) } }
   @media (prefers-reduced-motion: reduce) { .goal-in { animation: none } }
   /* Welcome photo. The stage keeps the photo's own shape, so the word and the cut-out woman stay in place at any crop. */
-  .hero { position: relative; overflow: hidden; aspect-ratio: 15/14; }
-  .hero-stage { position: absolute; container-type: inline-size; aspect-ratio: 16/9; width: 176%; bottom: 0; left: 50%; transform: translateX(-50%); }
+  .hero { position: relative; overflow: hidden; }
+  .hero-stage { position: absolute; aspect-ratio: 16/9; height: 100%; bottom: 0; left: 50%; transform: translateX(-50%); }
   .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-  .hero-word { display: grid; justify-items: center; padding-top: 9%; font-size: 11.5cqi; font-weight: 700; line-height: 1; letter-spacing: -.04em; color: var(--color-rose); mix-blend-mode: multiply; }
+  .hero-word { display: grid; justify-items: center; padding-top: 9%; font-size: 20.2cqi; font-weight: 700; line-height: 1; letter-spacing: -.04em; color: var(--color-rose); mix-blend-mode: multiply; }
   @media (min-width: 40rem) {
-    .hero { aspect-ratio: 16/9; }
-    .hero-stage { width: 100%; left: 0; transform: none; }
     .hero-word { font-size: 17cqi; padding-top: 2.5%; }
   }
-  @media (min-width: 48rem) { .hero { border-radius: 2rem; } }
+  /* The welcome feed. It runs to both edges of the window, so the next slides show beside the open one.
+     Every slide is as tall as the tallest one. The bar under it fills up, then the next slide comes. */
+  .stage-row { --slide: 88vw; --gap: .25rem; position: relative; display: flex; gap: var(--gap); margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - var(--slide) / 2); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .stage-row > * { display: grid; flex: 0 0 var(--slide); scroll-snap-align: center; scroll-snap-stop: always; container-type: inline-size; }
+  /* The least height. A ratio on the slide itself would cut off long text. */
+  .stage-row > *::before { content: ""; aspect-ratio: 15/14; }
+  .stage-row > *::before, .stage-row > * > * { grid-area: 1 / 1; min-width: 0; }
+  .stage-row > * > * { border-radius: 1.75rem; }
+  @media (min-width: 40rem) { .stage-row > *::before { aspect-ratio: 16/9; } }
+  @media (min-width: 48rem) { .stage-row { --slide: min(62rem, 100vw - 6rem); --gap: .5rem; } .stage-row > * > * { border-radius: 2rem; } }
+  @media (hover: hover) { .stage-row { cursor: grab; user-select: none; } .stage-row:active { cursor: grabbing; } }
+  /* Slides step forward as they reach the middle, exactly as fast as she scrolls. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) { .stage-row > * > * { animation: deck linear both; animation-timeline: view(inline); } }
+  }
+  @keyframes deck { 0%, 100% { scale: .9; opacity: .4 } 50% { scale: 1; opacity: 1 } }
+  .stage-bar { transform-origin: left; animation: fill 8s linear both; }
+  .stage[data-paused] .stage-bar { animation: none; }
+  .stage:has(:focus-visible) .stage-bar { animation-play-state: paused; }
+  /* A tap on a phone leaves a lasting hover, which would stop the slides for good. */
+  @media (hover: hover) { .stage:has(.stage-row:hover) .stage-bar { animation-play-state: paused; } }
+  @keyframes fill { from { transform: scaleX(0) } }
+  @media (prefers-reduced-motion: reduce) { .stage-bar { animation: none } }
   /* The word sinks behind her while the page scrolls. */
   @supports (animation-timeline: scroll()) {
-    @media (prefers-reduced-motion: no-preference) { .hero-word { animation: sink linear both; animation-timeline: scroll(); animation-range: 0 30rem; } }
+    @media (prefers-reduced-motion: no-preference) { .hero-word { animation: sink linear both; animation-timeline: scroll(root); animation-range: 0 30rem; } }
   }
   @keyframes sink { to { transform: translateY(24%) } }
   .theme-spread::view-transition-old(root) { animation: none; }

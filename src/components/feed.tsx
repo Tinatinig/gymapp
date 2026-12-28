@@ -11,21 +11,22 @@ import { useApp } from "./context";
 import { DishSheet, type OpenDish } from "./dish";
 import { Cover, Food } from "./media";
 import { Shelf } from "./shelf";
+import { ON_STAGE } from "./stage";
 import { Swell } from "./waves";
 
 const frame = "flex h-full min-h-[25rem] flex-col overflow-hidden rounded-[1.75rem]";
 /** Starts each day with another one, so the row looks new. */
-const turn = <V,>(list: V[], day: number) => list.map((_, i) => list[(i + day) % list.length]);
+export const turn = <V,>(list: V[], day: number) => list.map((_, i) => list[(i + day) % list.length]);
 
 /** News with its source, free tips, a dish and our offers in one row that scrolls sideways. */
-export function Feed({ s, date, dishes, className = "" }: { s: State; date: string; dishes: Dish[]; className?: string }) {
+export function Feed({ s, date, dishes, rest = false, className = "" }: { s: State; date: string; dishes: Dish[]; /** Leaves out the news and challenges that the stage above already shows. */ rest?: boolean; className?: string }) {
   const { t, lang, unlocked } = useApp();
   const [dish, setDish] = useState<OpenDish | null>(null);
   const day = Math.floor(Date.parse(date) / 86_400_000), meal = dishes.length ? dishes[day % dishes.length] : null;
   // Pregnancy has its own workouts, and only those are safe to suggest.
   const tips = s.profile && s.profile.maternity !== "none" ? [] : TIPS;
   const kind = (k: Key) => <p className="text-sm font-semibold">{t(k)}</p>;
-  const news = turn(NEWS, day).map((n) => <article key={n.id} className={`${frame} bg-card p-6`}><div className="text-rose-deep">{kind("fNews")}</div>
+  const news = turn(NEWS, day).slice(rest ? ON_STAGE : 0).map((n) => <article key={n.id} className={`${frame} bg-card p-6`}><div className="text-rose-deep">{kind("fNews")}</div>
     <p className="mt-4 text-rose"><span className="display block text-6xl tabular-nums">{n.big}</span><span className="font-semibold">{n.unit[lang]}</span></p>
     <h3 className="display mt-4 text-xl">{n.title[lang]}</h3><p className="mt-2 text-ink/80">{n.text[lang]}</p>
     <a href={n.url} target="_blank" rel="noreferrer" className="mt-auto inline-flex min-h-11 items-end pt-3 text-sm font-semibold text-rose-deep underline underline-offset-2">{t("fSource", { name: n.source })}</a></article>);
@@ -36,7 +37,7 @@ export function Feed({ s, date, dishes, className = "" }: { s: State; date: stri
     {kind("fOffer")}<h3 className="display mt-4 text-3xl">{title}</h3><p className="mt-3 text-white/90">{text}</p>
     <div className="mt-auto pt-4"><p className="mb-4 flex items-baseline gap-2"><span className="display text-4xl tabular-nums">{price}</span><span>{t(per)}</span></p><Link href={`/${lang}/${href}`} className="btn bg-white! text-[#250b30]!">{t("fSee")}</Link></div></article>;
   const offers = [
-    ...(maySweat(s.profile) ? PAID.filter((c) => !s.challenges.some((a) => a.id === c.id)).map((c) => offer(c.id, c.title[lang], c.text[lang], c.price!, "chOnce", `challenges/${c.id}`)) : []),
+    ...(!rest && maySweat(s.profile) ? PAID.filter((c) => !s.challenges.some((a) => a.id === c.id)).map((c) => offer(c.id, c.title[lang], c.text[lang], c.price!, "chOnce", `challenges/${c.id}`)) : []),
     ...(unlocked ? [] : [offer("premium", t("prHead"), t("prText"), PRICE, "prMonth", "premium")]),
   ];
   // News, advice and an offer take turns.

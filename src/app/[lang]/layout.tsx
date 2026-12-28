@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   const t = translator(lang);
   return {
     title: { default: `${APP_NAME}: ${t("tagline")}`, template: `%s | ${APP_NAME}` }, description: t("welcomeText"),
-    appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" }, icons: { apple: "/icon-192.png" },
+    appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" }, icons: { icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icon.svg", type: "image/svg+xml" }], apple: "/icon-192.png" },
   };
 }
 

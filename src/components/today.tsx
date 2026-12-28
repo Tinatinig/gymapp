@@ -17,6 +17,7 @@ import { DishCard, DishSheet, type OpenDish } from "./dish";
 import { Feed } from "./feed";
 import { Cover, WorkoutPhoto } from "./media";
 import { Offers } from "./offers";
+import { Stage } from "./stage";
 import { Icon, Skeleton } from "./ui";
 import { WaterCard } from "./water";
 import { ProgramCard } from "./workout-bits";
@@ -33,27 +34,29 @@ function Welcome({ s, date, workouts, programs, dishes, dishCount }: WelcomeCont
   return (
     <>
       <section>
-        <div className="hero day -mx-4 -mt-4 bg-sky md:mx-0 md:mt-0">
-          <div className="hero-stage">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/media/cover/hero.webp" alt="" fetchPriority="high" />
-            <span aria-hidden="true" className="hero-word">{APP_NAME}</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/media/cover/hero-woman.webp" alt="" />
+        <Stage day={Math.floor(Date.parse(date) / 86_400_000)} welcome={
+          <div className="hero day bg-sky">
+            <div className="hero-stage">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/media/cover/hero.webp" alt="" fetchPriority="high" />
+              <span aria-hidden="true" className="hero-word">{APP_NAME}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/media/cover/hero-woman.webp" alt="" />
+            </div>
+            <p className="absolute top-3 left-4 text-xs font-semibold sm:top-auto sm:bottom-6 sm:left-6 sm:text-sm">{t("homeOrGym")}</p>
+            <dl className="absolute inset-x-4 bottom-3 grid grid-cols-3 rounded-3xl bg-white/65 px-2 py-2 text-center backdrop-blur-md sm:inset-x-auto sm:right-6 sm:bottom-6 sm:gap-4 sm:px-6">
+              {([["nWorkouts", workouts.length], ["nExercises", CLIPS.size], ["nDishes", dishCount]] as const).map(([k, n]) => <div key={k} className="flex flex-col-reverse justify-end"><dt className="text-xs leading-tight sm:text-sm">{t(k)}</dt><dd className="text-2xl font-semibold tabular-nums">{n}</dd></div>)}
+            </dl>
           </div>
-          <p className="absolute top-3 left-4 text-xs font-semibold sm:top-auto sm:bottom-6 sm:left-6 sm:text-sm">{t("homeOrGym")}</p>
-          <dl className="absolute inset-x-4 bottom-3 grid grid-cols-3 rounded-3xl bg-white/65 px-2 py-2 text-center backdrop-blur-md sm:inset-x-auto sm:right-6 sm:bottom-6 sm:gap-4 sm:px-6">
-            {([["nWorkouts", workouts.length], ["nExercises", CLIPS.size], ["nDishes", dishCount]] as const).map(([k, n]) => <div key={k} className="flex flex-col-reverse justify-end"><dt className="text-xs leading-tight sm:text-sm">{t(k)}</dt><dd className="text-2xl font-semibold tabular-nums">{n}</dd></div>)}
-          </dl>
-        </div>
-        <div className="mt-5 grid items-end gap-x-12 gap-y-3 md:mt-8 md:grid-cols-[1.5fr_1fr]">
+        } />
+        <div className="mt-3 grid items-end gap-x-12 gap-y-3 md:mt-6 md:grid-cols-[1.5fr_1fr]">
           <h1 className={`display ${lang === "en" ? "text-[2.1rem] sm:text-5xl" : "text-[1.7rem] sm:text-[2.6rem]"}`}>{t("tagline")}</h1>
           <div><p className="text-lg text-ink/80">{t("welcomeText")}</p>
             <Link className="btn mt-4 min-h-14! w-full text-lg sm:w-auto sm:px-9!" href={`/${lang}/onboarding`}>{t("findWorkout")}</Link></div>
         </div>
         <p className="mt-4 text-sm text-muted">{t("localNote")}</p>
       </section>
-      <Feed s={s} date={date} dishes={dishes} className="mt-12 sm:mt-16" />
+      <Feed rest s={s} date={date} dishes={dishes} className="mt-12 sm:mt-16" />
       <Offers s={s} className="mt-12 sm:mt-16" />
       <div className="mt-10 sm:mt-14"><WaterCard s={s} date={date} wide /></div>
       {programs.length > 0 && <section className="mt-16 sm:mt-24" aria-labelledby="wp"><h2 id="wp" className="display mb-5 text-3xl sm:text-4xl">{t("welcomePrograms")}</h2>
