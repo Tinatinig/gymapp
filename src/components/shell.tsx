@@ -129,9 +129,9 @@ function Footer() {
   const { lang, t } = useApp();
   const path = usePathname().slice(3);
   if (path === "/onboarding" || path.endsWith("/play")) return null;
-  // On phones the menu, and on a workout page also the start bar, cover the end of the page.
+  // On phones the menu, and on a workout page also the start bar, cover the end of the page. A workout page that Next keeps hidden does not count.
   return (
-    <footer className="mx-auto max-w-5xl px-4 pb-24 max-md:[body:has([data-start-bar])_&]:pb-44 md:pb-10">
+    <footer className="mx-auto max-w-5xl px-4 pb-24 max-md:[body:has([data-start-bar]:not([style*='none'],[style*='none']_*))_&]:pb-44 md:pb-10">
       <nav aria-label={t("lgMenu")} className="border-t border-line pt-4"><ul className="flex flex-wrap gap-x-6">
         {LEGAL.map((d) => <li key={d}><Link href={`/${lang}/legal/${d}`} aria-current={path === `/legal/${d}` ? "page" : undefined} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink">{t(d === "delete-account" ? "deleteAccount" : `lg_${d}`)}</Link></li>)}
         <li><Link href={`/${lang}/contact`} aria-current={path === "/contact" ? "page" : undefined} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink">{t("contact")}</Link></li>

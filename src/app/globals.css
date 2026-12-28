@@ -234,8 +234,9 @@
   @media (prefers-reduced-motion: reduce) { .photo-b { animation: none; opacity: 0 } }
 }
 
-/* Outside the layers, because it has to win over the utility classes of the shell. The panel is as wide as the window allows, without the waves, the phone menu and the footer of the app. */
-body:has([data-admin]) {
+/* Outside the layers, because it has to win over the utility classes of the shell. The panel is as wide as the window allows, without the waves, the phone menu and the footer of the app.
+   Next keeps the page she came from in the document with `display: none`, so a hidden panel must not count. */
+body:has([data-admin]:not([style*="display: none"], [style*="display: none"] *)) {
   & main, & .topbar { max-width: 90rem; }
   & [data-waves], & main ~ footer { display: none; }
   @media (max-width: 47.99rem) { & header > nav { display: none; } & main { padding-bottom: 2rem; } }
