@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
+import { isPhotoId, sign } from "../src/lib/cloudinary.ts";
 import { isAdminUser } from "../src/lib/admin-access.ts";
 import { addMonths, canTry, endOfDay, isPremium, onTrial, planInfo, startTrial, validUntil } from "../src/lib/premium.ts";
 import { themeScript } from "../src/lib/theme.ts";
@@ -390,4 +391,11 @@ test("a contact email is one address that is safe in a mail link", () => {
 });
 test("every legal page has the same parts in each language", () => {
   for (const [doc, p] of Object.entries(legal)) for (const lang of ["ka", "es"] as const) assert.deepEqual(p[lang].parts.map((x) => x.length), p.en.parts.map((x) => x.length), `${doc} ${lang}`);
+});
+
+test("photo requests are signed as Cloudinary documents, and only our own photos can be deleted", () => {
+  // The example from Cloudinary's documentation on signatures.
+  assert.equal(sign({ timestamp: "1315060510", public_id: "sample_image", eager: "w_400,h_300,c_pad|w_260,h_200,c_crop" }, "abcd"), "bfd09f95f331f558cbd1320e67aa8d488770583e");
+  assert.ok(isPhotoId(`fitwomen/${crypto.randomUUID()}`));
+  for (const id of ["other/photo", "fitwomen/../x", "fitwomen/.*", null]) assert.ok(!isPhotoId(id));
 });

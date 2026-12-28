@@ -1,0 +1,58 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { deletePhoto, signPhoto } from "@/app/[lang]/admin/actions";
+import { useApp } from "./context";
+import type { Key } from "@/lib/i18n";
+
+async function send(file: File) {
+  const to = await signPhoto();
+  if (!to) throw new Error("Cloudinary is not set up");
+  const body = new FormData();
+  for (const [k, v] of Object.entries(to.fields)) body.append(k, v);
+  body.append("file", file);
+  const r = await fetch(to.url, { method: "POST", body });
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message ?? `Error ${r.status}`);
+}
+
+export function PhotoUpload() {
+  const { t } = useApp(), router = useRouter(), input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false), [failed, setFailed] = useState<string[]>([]);
+  async function upload(files: File[]) {
+    if (!files.length) return;
+    setBusy(true); setFailed([]);
+    // One at a time, so a phone connection is not split between many large photos.
+    for (const f of files) await send(f).catch((e: Error) => { console.error(e); setFailed((l) => [...l, `${f.name} (${e.message})`]); });
+    setBusy(false);
+    router.refresh();
+  }
+  return (
+    <div className="mb-5">
+      <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { const files = [...e.target.files!]; e.target.value = ""; void upload(files); }} />
+      <button type="button" className="btn" disabled={busy} onClick={() => input.current!.click()}>{t(busy ? "aUploading" : "aUpload")}</button>
+      <p role="alert" className="mt-3 text-sm font-semibold text-rose-deep wrap-anywhere empty:hidden">{failed.length > 0 && t("aUploadFailed", { names: failed.join(", ") })}</p>
+    </div>
+  );
+}
+
+export function PhotoActions({ id, url }: { id: string; url: string }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false), [copied, setCopied] = useState(false), [error, setError] = useState<Key | null>(null);
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setError(null); } catch { setError("ctFailed"); }
+  }
+  async function remove() {
+    if (!confirm(t("aPhotoSure"))) return;
+    setBusy(true); setError(null);
+    const r = await deletePhoto(id).catch((e) => { console.error(e); return "failed" as const; });
+    if (r !== "ok") setError(r === "used" ? "aPhotoUsed" : "ctFailed");
+    setBusy(false);
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <button type="button" className="btn-quiet" onClick={copy}>{t(copied ? "aCopied" : "aCopy")}</button>
+      <button type="button" className="min-h-11 px-2 text-sm font-semibold text-rose-deep" disabled={busy} onClick={remove}>{t("remove")}</button>
+      <span role="alert" className="w-full text-sm font-semibold text-rose-deep empty:hidden">{error && t(error)}</span>
+    </div>
+  );
+}

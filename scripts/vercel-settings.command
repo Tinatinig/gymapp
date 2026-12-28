@@ -30,7 +30,7 @@ while IFS= read -r line <&3 || [ -n "$line" ]; do
   key=${line%%=*}; value=${line#*=}
   [ -n "$key" ] && [ "$key" != "$line" ] || continue
   case $key in
-    MONGODB_DB|NEXT_PUBLIC_*|VAPID_SUBJECT|PREMIUM_UNLOCKED|BETTER_AUTH_URL|GOOGLE_CLIENT_ID) type=config ;;
+    MONGODB_DB|NEXT_PUBLIC_*|VAPID_SUBJECT|PREMIUM_UNLOCKED|BETTER_AUTH_URL|GOOGLE_CLIENT_ID|CLOUDINARY_CLOUD_NAME|CLOUDINARY_API_KEY) type=config ;;
     *) type=secret ;;
   esac
   # The value goes through stdin, so it never shows in the process list.

@@ -19,7 +19,7 @@ export const SCHEMA: Record<CollectionName, { label: string; fields: Field[] }> 
   exercises: { label: "Exercises", fields: [{ key: "name", label: "Name", kind: "text2" },
     { key: "setup", label: "Set up the machine (optional)", kind: "lines2", optional: true, hint: "Only for gym machines. One step per line, same number in all languages" }, { key: "steps", label: "Instructions", kind: "lines2", hint: "One step per line, same number in all languages" }, level,
     { key: "muscles", label: "Muscles", kind: "multi", options: MUSCLES }, { key: "equipment", label: "Equipment", kind: "multi", options: EQUIPMENT },
-    { key: "images", label: "Images", kind: "lines", hint: "Up to two, one per line: https://… or /exercises/file.jpg. Two images alternate to show the movement." }] },
+    { key: "images", label: "Images", kind: "lines", hint: "Up to two, one per line: https://… (upload on the admin Photos page, then copy its address) or /exercises/file.jpg. Two images alternate to show the movement." }] },
   workouts: { label: "Workouts", fields: [title, summary, type, level, { key: "muscles", label: "Focus", kind: "multi", options: MUSCLES }, premium,
     { key: "items", label: "Exercises", kind: "rows", hint: "Fill in either reps or seconds and leave the other at 0", blank: { exercise: "", sets: 3, reps: 10, secs: 0, rest: 30 },
       fields: [{ key: "exercise", label: "Exercise", kind: "ref", from: "exercises" }, num("sets", "Sets", 1, 20), num("reps", "Reps", 0, 200), num("secs", "Seconds", 0, 1800), num("rest", "Rest (sec)", 0, 600)] }] },

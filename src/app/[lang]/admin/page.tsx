@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
   return (
     <>
       <AutoRefresh />
-      <div className="flex flex-wrap items-start justify-between gap-x-6"><PageHead title={t("aUsers")} /><Link href={`/${lang}/admin/messages`} className="btn-quiet mb-5">{t("aMessages")}{open > 0 && <span className="rounded-full bg-rose px-2 text-sm text-on tabular-nums">{open}</span>}</Link></div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6"><PageHead title={t("aUsers")} /><div className="mb-5 flex flex-wrap gap-2"><Link href={`/${lang}/admin/photos`} className="btn-quiet">{t("aPhotos")}</Link><Link href={`/${lang}/admin/messages`} className="btn-quiet">{t("aMessages")}{open > 0 && <span className="rounded-full bg-rose px-2 text-sm text-on tabular-nums">{open}</span>}</Link></div></div>
       <nav aria-label={t("aUsers")} className="mb-5 flex overflow-x-auto border-b border-line">
         {SHOW.map((s) => <Link key={s} href={href({ show: s })} aria-current={s === show ? "page" : undefined} className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 whitespace-nowrap sm:px-4 ${s === show ? "border-rose font-semibold text-rose" : "border-transparent text-muted hover:text-ink"}`}>{t(LABEL[s])}<span className="text-sm tabular-nums">{counts[s]}</span></Link>)}
       </nav>
