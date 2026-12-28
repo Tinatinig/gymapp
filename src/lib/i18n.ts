@@ -272,7 +272,7 @@ const dict = {
   aAnswered: ["Answered", "ნაპასუხებია", "Respondido"],
   aDeleteSure: ["Delete this message for good?", "წავშალოთ ეს შეტყობინება სამუდამოდ?", "¿Borrar este mensaje para siempre?"],
   aPhotos: ["Photos", "ფოტოები", "Fotos"],
-  aPhotosText: ["Only you see this page. Anyone with a photo's address can open that photo.", "ამ გვერდს მხოლოდ თქვენ ხედავთ. ფოტოს გახსნა შეუძლია ყველას, ვისაც მისი მისამართი აქვს.", "Solo tú ves esta página. Cualquiera que tenga la dirección de una foto puede abrirla."],
+  aPhotosText: ["Only admins see this page. Anyone with a photo's address can open that photo.", "ამ გვერდს მხოლოდ ადმინები ხედავენ. ფოტოს გახსნა შეუძლია ყველას, ვისაც მისი მისამართი აქვს.", "Solo los administradores ven esta página. Cualquiera que tenga la dirección de una foto puede abrirla."],
   aUpload: ["Upload photos", "ფოტოების ატვირთვა", "Subir fotos"],
   aUploading: ["Uploading…", "იტვირთება…", "Subiendo…"],
   aUploadFailed: ["Not uploaded: {names}", "ვერ აიტვირთა: {names}", "No se subió: {names}"],

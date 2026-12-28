@@ -305,6 +305,9 @@ test("only the admin's verified account gets into the admin page", () => {
   assert.equal(isAdminUser(user("boss@example.com", false), admin), false);
   assert.equal(isAdminUser(user("other@example.com", true), admin), false);
   assert.equal(isAdminUser(null, admin), false);
+  const two = `${admin}, second@example.com,`;
+  for (const [email, is] of [["boss@example.com", true], ["Second@example.com", true], ["other@example.com", false], ["second@example.co", false], ["", false]] as const) assert.equal(isAdminUser(user(email, true), two), is);
+  assert.equal(isAdminUser(user("second@example.com", false), two), false);
   for (const unset of [undefined, "", " "]) assert.equal(isAdminUser(user("", true), unset), false);
 });
 test("sign-up details come from the request", () => {
