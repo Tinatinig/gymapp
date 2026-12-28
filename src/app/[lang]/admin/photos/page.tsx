@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { PhotoActions, PhotoUpload } from "@/components/photos";
+import { PhotoActions, PhotoUpload, PhotoView } from "@/components/photos";
 import { PageHead } from "@/components/ui";
 import { getViewer } from "@/lib/admin";
 import { listPhotos } from "@/lib/cloudinary";
@@ -22,9 +22,7 @@ export default async function Page({ params }: PageProps<"/[lang]/admin/photos">
       {photos && <PhotoUpload />}
       {photos?.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{photos.map((p) => (
         <li key={p.id} className="card p-3!">
-          {/* Cloudinary already makes the right size. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <a href={p.url} target="_blank" rel="noreferrer" aria-label={t("aPhotos")}><img src={p.thumb} alt="" loading="lazy" className="aspect-4/3 w-full rounded-2xl bg-blush object-cover" /></a>
+          <PhotoView thumb={p.thumb} url={p.url} />
           <PhotoActions id={p.id} url={p.url} />
         </li>))}</ul> : <p className="card py-10! text-center text-muted">{t(photos ? "aNoPhotos" : "aPhotosOff")}</p>}
     </>

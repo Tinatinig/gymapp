@@ -1,8 +1,11 @@
 "use client";
+/* Cloudinary already makes the right size. */
+/* eslint-disable @next/next/no-img-element */
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { deletePhoto, signPhoto } from "@/app/[lang]/admin/actions";
 import { useApp } from "./context";
+import { Sheet } from "./sheet";
 import type { Key } from "@/lib/i18n";
 
 async function send(file: File) {
@@ -33,6 +36,15 @@ export function PhotoUpload() {
       <p role="alert" className="mt-3 text-sm font-semibold text-rose-deep wrap-anywhere empty:hidden">{failed.length > 0 && t("aUploadFailed", { names: failed.join(", ") })}</p>
     </div>
   );
+}
+
+/** A small photo that opens large on the same page. */
+export function PhotoView({ thumb, url }: { thumb: string; url: string }) {
+  const { t } = useApp(), [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="block w-full" aria-label={t("aOpen")} onClick={() => setOpen(true)}><img src={thumb} alt="" loading="lazy" className="aspect-4/3 w-full rounded-2xl bg-blush object-cover" /></button>
+    {open && <Sheet labelledBy="photo-h" className="max-w-5xl!" onClose={() => setOpen(false)}><h2 id="photo-h" className="sr-only">{t("aPhotos")}</h2><img src={url} alt="" className="mx-auto max-h-[85dvh] min-h-40 object-contain" /></Sheet>}
+  </>;
 }
 
 export function PhotoActions({ id, url }: { id: string; url: string }) {
