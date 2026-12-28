@@ -5,11 +5,12 @@ import { cycleHistory, cycleInfo, ovulationDay, phaseOf, type Phase } from "@/li
 import { addDays, diffDays, today, weekday } from "@/lib/dates";
 import { dayName, formatDate, monthName } from "@/lib/i18n";
 import { suitable } from "@/lib/plan";
-import { FLOWS, MOODS, SYMPTOMS, type CheckIn } from "@/lib/state";
+import { FLOWS, MOODS, SYMPTOMS } from "@/lib/state";
 import { update, useStore, type State } from "@/lib/store";
 import type { Workout, WorkoutType } from "@/lib/types";
 import { useApp } from "./context";
 import { CycleRing, PHASE_COLOR, PHASES } from "./cycle-ring";
+import { noteDay } from "./day";
 import { nextPeriodText } from "./today";
 import { Choices, Icon, LockPanel, PageHead, Skeleton } from "./ui";
 import { WorkoutCard } from "./workout-bits";
@@ -18,12 +19,6 @@ const FOR_PHASE: Record<Phase, WorkoutType[]> = {
   menstrual: ["stretching", "yoga"], follicular: ["weights", "machines", "home", "cardio"], ovulatory: ["cardio", "weights", "machines", "home"], luteal: ["pilates", "yoga", "home"],
 };
 const toggle = (day: string) => update((s) => ({ periodDays: s.periodDays.includes(day) ? s.periodDays.filter((d) => d !== day) : [...s.periodDays, day].sort() }));
-const note = (day: string, patch: Partial<CheckIn>) => update((s) => {
-  const next: CheckIn = { ...(s.checkIns[day] ?? { symptoms: [] }), ...patch }, checkIns = { ...s.checkIns };
-  if (next.flow || next.mood || next.symptoms.length) checkIns[day] = next; else delete checkIns[day];
-  return { checkIns };
-});
-
 export function CyclePage({ workouts }: { workouts: Workout[] }) {
   const s = useStore();
   const { t } = useApp();
@@ -41,9 +36,9 @@ function DayNotes({ s, day }: { s: State; day: string }) {
         <div><h2 id="day-notes" className="display text-xl">{t("howFeel")}</h2><p className="text-sm text-muted" aria-live="polite">{day === today() ? `${t("today")}, ` : ""}{formatDate(day, lang)}</p></div>
         <button className="chip" aria-pressed={on} onClick={() => toggle(day)}><span className={`size-3 rounded-full border-2 border-rose ${on ? "bg-rose" : ""}`} />{t("periodDay")}</button>
       </div>
-      {on && <Choices label={t("flow")} value={c.flow ?? null} options={options(FLOWS)} onChange={(flow) => note(day, { flow: flow === c.flow ? undefined : flow })} />}
-      <Choices label={t("mood")} value={c.mood ?? null} options={options(MOODS)} onChange={(mood) => note(day, { mood: mood === c.mood ? undefined : mood })} />
-      <Choices multi label={t("symptoms")} value={c.symptoms} options={options(SYMPTOMS)} onChange={(symptoms) => note(day, { symptoms })} />
+      {on && <Choices label={t("flow")} value={c.flow ?? null} options={options(FLOWS)} onChange={(flow) => noteDay(day, { flow: flow === c.flow ? undefined : flow })} />}
+      <Choices label={t("mood")} value={c.mood ?? null} options={options(MOODS)} onChange={(mood) => noteDay(day, { mood: mood === c.mood ? undefined : mood })} />
+      <Choices multi label={t("symptoms")} value={c.symptoms} options={options(SYMPTOMS)} onChange={(symptoms) => noteDay(day, { symptoms })} />
     </section>
   );
 }

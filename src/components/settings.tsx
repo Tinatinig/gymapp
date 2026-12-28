@@ -115,7 +115,7 @@ function Inner({ s }: { s: State }) {
         <SettingRow icon="globe" title={t("language")} value={LANG_NAMES[lang]} stamp={lang} {...at("language")}><LangLinks className="-mx-3" /></SettingRow>
       </Group>
       <Group id="account-h" title={t("account")} open={!!row}>
-        <SettingLink icon="star" title={t("premium")} href={`/${lang}/premium`} value={user?.premium ? (until ? t("aUntil", { date: `${formatDate(until, lang)} ${until.slice(0, 4)}` }) : t("sPremiumOn")) : user?.asked ? t("prAsked") : t("sPremiumOff")} />
+        <SettingLink icon="star" title={t("premium")} href={`/${lang}/premium`} value={user?.premium ? (until ? t(user.trial ? "trUntil" : "aUntil", { date: `${formatDate(until, lang)} ${until.slice(0, 4)}` }) : t("sPremiumOn")) : t(!user || user.canTry ? "trFree" : user.asked ? "prAsked" : "sPremiumOff")} />
         <SettingLink icon="mail" title={t("contact")} value={t("ctWrite")} href={`/${lang}/contact`} />
         {user && <SettingRow icon="account" title={t("name")} value={user.name} stamp={user.name} {...at("name")}><NameForm key={user.name} name={user.name} /></SettingRow>}
         {user && <SettingRow icon="lock" title={t("sSignIn")} value={unsaved ? t("syncFailed") : user.email} stamp={user.email} {...at("account")}><AccountActions /></SettingRow>}

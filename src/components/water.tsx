@@ -96,7 +96,7 @@ export function WaterCard({ s, date, wide }: { s: State; date: string; /** Fills
   // Water changed elsewhere since then must not be overwritten.
   const canUndo = before?.date === date && before.after === ml;
   return (
-    <section className={`overflow-hidden rounded-[2rem] bg-water-card p-5 **:focus-visible:outline-ink sm:p-6 ${wide ? "md:p-10" : "max-md:-order-1"}`} aria-labelledby="water-h">
+    <section className={`overflow-hidden rounded-[2rem] bg-water-card p-5 **:focus-visible:outline-ink sm:p-6 ${wide ? "md:p-10" : "flex flex-col justify-between"}`} aria-labelledby="water-h">
       <div className={`grid grid-cols-[1fr_1.2fr] gap-x-1 ${wide ? "md:grid-cols-2 md:gap-x-10" : ""}`}>
         <div className="flex min-w-0 flex-col">
           <h2 id="water-h" className={wide ? "display text-2xl md:text-4xl" : "text-lg font-semibold"}>{t("water")}</h2>

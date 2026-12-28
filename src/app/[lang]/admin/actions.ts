@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/admin";
 import { PAID } from "@/lib/challenges";
 import { db } from "@/lib/db";
 import { messagesCol } from "@/lib/messages";
-import { endOfDay, isPremium, validUntil, type Premium } from "@/lib/premium";
+import { endOfDay, isPremium, onTrial, validUntil, type Premium } from "@/lib/premium";
 
 /** `until` is the last day of Premium, or null for no end date. "free" ends Premium now. */
 export async function setPlan(id: string, to: "free" | { until: string | null }): Promise<boolean> {
@@ -13,10 +13,11 @@ export async function setPlan(id: string, to: "free" | { until: string | null })
   const until = to === "free" ? null : to?.until;
   if (typeof id !== "string" || !ObjectId.isValid(id) || (until !== null && !validUntil(until))) return false;
   const users = (await db()).collection<Premium & { _id: ObjectId }>("user"), _id = new ObjectId(id), now = new Date();
-  const user = await users.findOne({ _id }, { projection: { premiumSince: 1, premiumUntil: 1 } });
+  const user = await users.findOne({ _id }, { projection: { premiumSince: 1, premiumUntil: 1, trialSince: 1 } });
   if (!user) return false;
   const active = isPremium(user, now);
-  if (to !== "free") await users.updateOne({ _id }, { $set: { premiumUntil: until && endOfDay(until), ...(!active && { premiumSince: now }) }, $unset: { premiumRequestedAt: "" } });
+  // Premium given during the free week starts now, so it no longer counts as the free week.
+  if (to !== "free") await users.updateOne({ _id }, { $set: { premiumUntil: until && endOfDay(until), ...((!active || onTrial(user, now)) && { premiumSince: now }) }, $unset: { premiumRequestedAt: "" } });
   // The dates stay, so the list can show when Premium ended.
   else await users.updateOne({ _id }, { ...(active && { $set: { premiumUntil: now } }), $unset: { premiumRequestedAt: "" } });
   refresh();

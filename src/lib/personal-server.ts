@@ -9,7 +9,7 @@ import { makeMeals, makeWorkout, suggest, swapFor, swapOptions, weekAreas } from
 import { DAILY_LIMIT, FULL_LIMIT, SWAP_LIMIT, type FullPlan, type FullRequest, type PersonalCard, type PersonalError, type PersonalPlan, type PersonalRequest, type SwapOption, type SwapRequest } from "./personal-types";
 import { photoOfWorkout } from "./media";
 import { GYM_DAYS } from "./plan";
-import type { Premium } from "./premium";
+import { startTrial, type Premium } from "./premium";
 import { MEALS, type CollectionName, type Exercise, type L, type Workout } from "./types";
 
 type Result = { id: string } | { error: PersonalError };
@@ -82,6 +82,12 @@ export async function getFull(userId: string, open: boolean): Promise<FullPlan |
     }),
     meals: { ...(open && { id: doc.full.meals }), summary: text(meals.summary), days: meals.days.length, first: MEALS.map((meal) => { const { title, photo, kcal, protein, carbs, fat } = meals.recipes[first[meal]]; return { meal, title, photo, kcal, protein, carbs, fat }; }) },
   };
+}
+
+/** Opens Premium for the free week. The filter makes a second try, or two at once, change nothing. */
+export async function tryPremium(userId: string) {
+  const { modifiedCount } = await (await db()).collection<Premium & { _id: ObjectId }>("user").updateOne({ _id: new ObjectId(userId), premiumSince: null, trialSince: null }, { $set: startTrial(), $unset: { premiumRequestedAt: "" } });
+  return modifiedCount > 0;
 }
 
 /** Asking again keeps the first date. */

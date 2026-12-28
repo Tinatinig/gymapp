@@ -14,7 +14,7 @@ export function PlanEditor({ id, name, plan, challenges }: { id: string; name: s
   const [open, setOpen] = useState(false);
   const date = (iso: string) => `${formatDate(iso, lang)} ${iso.slice(0, 4)}`;
   return <>
-    {plan.active ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t("premium")}</span> : t("aFree")}
+    {plan.active ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t(plan.trial ? "aTrial" : "premium")}</span> : t("aFree")}
     {plan.since && <span className="block text-muted">{plan.active ? plan.until ? t("aUntil", { date: date(plan.until) }) : t("aNoEnd") : t("aEnded", { date: date(plan.until!) })}</span>}
     {plan.left !== undefined && <span className={`block ${plan.left <= 7 ? "font-semibold text-rose-deep" : "text-muted"}`}>{t("aLeft", { n: plan.left })}</span>}
     {plan.asked && <span className="block font-semibold text-rose-deep">{t("aAskedOn", { date: date(plan.asked) })}</span>}
@@ -28,7 +28,7 @@ function Editor({ id, name, plan, date, onDone }: { id: string; name: string; pl
   const { t } = useApp();
   const now = adminDay(new Date()), from = (plan.active && plan.until) || now;
   // null: no end date.
-  const [until, setUntil] = useState<string | null>(plan.active ? plan.until ?? null : addMonths(now, 1));
+  const [until, setUntil] = useState<string | null>(plan.active && !plan.trial ? plan.until ?? null : addMonths(from, 1));
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   async function send(to: Parameters<typeof setPlan>[1]) {
     setBusy(true); setFailed(false);
@@ -37,7 +37,7 @@ function Editor({ id, name, plan, date, onDone }: { id: string; name: string; pl
     if (ok) onDone(); else setFailed(true);
   }
   const chip = "btn-quiet aria-pressed:bg-rose! aria-pressed:text-on!";
-  const facts = [[t("aPlan"), t(plan.active ? "premium" : "aFree")], ...(plan.since ? [[t("aStart"), date(plan.since)], [t(plan.active ? "aEnd" : "aEndedOn"), plan.until ? date(plan.until) : t("aNoEnd")]] : [])];
+  const facts = [[t("aPlan"), t(plan.trial ? "aTrial" : plan.active ? "premium" : "aFree")], ...(plan.since ? [[t("aStart"), date(plan.since)], [t(plan.active ? "aEnd" : "aEndedOn"), plan.until ? date(plan.until) : t("aNoEnd")]] : [])];
   return (
     <form className="grid gap-5 px-5 py-6" onSubmit={(e) => { e.preventDefault(); send({ until }); }}>
       <h2 id="plan-h" className="display pr-14 text-2xl wrap-anywhere">{name}</h2>
@@ -52,7 +52,7 @@ function Editor({ id, name, plan, date, onDone }: { id: string; name: string; pl
       </div>
       <p role="alert" className={failed ? "text-sm font-semibold text-rose-deep" : "hidden"}>{failed && t("aPlanFailed")}</p>
       <div className="flex flex-wrap gap-3">
-        <button className="btn" disabled={busy}>{t(plan.active ? "save" : "aGive")}</button>
+        <button className="btn" disabled={busy}>{t(plan.active && !plan.trial ? "save" : "aGive")}</button>
         {plan.active && <button type="button" className="btn-quiet" disabled={busy} onClick={() => { if (confirm(t("aToFreeSure", { name }))) send("free"); }}>{t("aToFree")}</button>}
         {!plan.active && plan.asked && <button type="button" className="btn-quiet" disabled={busy} onClick={() => send("free")}>{t("aDecline")}</button>}
       </div>

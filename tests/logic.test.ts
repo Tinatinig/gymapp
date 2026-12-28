@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
 import { isAdminUser } from "../src/lib/admin-access.ts";
-import { addMonths, endOfDay, isPremium, planInfo, validUntil } from "../src/lib/premium.ts";
+import { addMonths, canTry, endOfDay, isPremium, onTrial, planInfo, startTrial, validUntil } from "../src/lib/premium.ts";
 import { themeScript } from "../src/lib/theme.ts";
 import { deviceOf, signupInfo } from "../src/lib/signup.ts";
 import { addDays, isDate, localParts } from "../src/lib/dates.ts";
@@ -331,8 +331,17 @@ test("Premium lasts through its last day in Georgia, then ends by itself", () =>
   assert.equal(isPremium({ premiumSince, premiumUntil }, at("2026-12-31T20:00:00Z")), false);
   assert.equal(isPremium({ premiumSince: premiumSince.toISOString(), premiumUntil: null }), true);
   for (const never of [null, undefined, {}, { premiumUntil: endOfDay("2099-01-01") }]) assert.equal(isPremium(never), false);
-  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2026-12-30T21:00:00Z")), { active: true, since: "2026-12-01", until: "2026-12-31", left: 0, asked: undefined });
-  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2027-01-02T00:00:00Z")), { active: false, since: "2026-12-01", until: "2026-12-31", left: undefined, asked: undefined });
+  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2026-12-30T21:00:00Z")), { active: true, since: "2026-12-01", until: "2026-12-31", left: 0, asked: undefined, trial: false });
+  assert.deepEqual(planInfo({ premiumSince, premiumUntil }, at("2027-01-02T00:00:00Z")), { active: false, since: "2026-12-01", until: "2026-12-31", left: undefined, asked: undefined, trial: false });
+});
+test("the free week lasts at least 7 days, comes once, and is not the paid plan", () => {
+  for (const at of ["2026-12-28T19:59:00Z", "2026-12-28T20:01:00Z", "2026-12-28T08:00:00Z"]) {
+    const now = new Date(at), u = startTrial(now), days = (n: number) => new Date(+now + n * 86_400_000);
+    assert.ok(canTry({}) && canTry(null) && !canTry(u) && !canTry({ premiumSince: now }));
+    assert.ok(onTrial(u, days(7)) && !isPremium(u, days(8)) && !onTrial(u, days(8)), at);
+    // Premium given during the week has its own start.
+    assert.ok(!onTrial({ ...u, premiumSince: days(2), premiumUntil: null }, days(3)));
+  }
 });
 test("plan dates: months are clamped, and past or broken dates are refused", () => {
   assert.deepEqual([addMonths("2027-01-31", 1), addMonths("2026-12-27", 1), addMonths("2028-02-29", 12)], ["2027-02-28", "2027-01-27", "2029-02-28"]);

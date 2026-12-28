@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { NEWS } from "@/content/feed";
-import { CHALLENGES, PAID, type Challenge } from "@/lib/challenges";
+import { barred, CHALLENGES, type Challenge } from "@/lib/challenges";
+import type { State } from "@/lib/store";
 import { useApp } from "./context";
 import { turn } from "./feed";
 import { Cover } from "./media";
@@ -15,12 +16,23 @@ export const ON_STAGE = 3;
 /** Copies of the last and first slides around the row, so it can go round without an end. */
 const EXTRA = 2;
 
-/** The top of the welcome page: the photo, then news and challenges in turns. It moves on by itself until she stops it. */
-export function Stage({ day, welcome }: { day: number; welcome: ReactNode }) {
+const wave = <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10"><Swell /><div className="h-6 bg-current sm:h-12" /></div>;
+
+/** A photo beside its text on plum. The photo has to fill its half: `absolute inset-0 h-full`. */
+export const PhotoSlide = ({ photo, title, children }: { photo: ReactNode; title: string; children: ReactNode }) => (
+  <article className="relative isolate grid overflow-hidden grid-rows-[1fr_auto] bg-plum text-white md:grid-cols-2 md:grid-rows-1">
+    <div aria-hidden="true" className="contents text-rose-panel">{wave}</div>
+    <div className="relative min-h-36 md:order-last">{photo}</div>
+    <div className="flex flex-col items-start justify-center px-5 pt-4 pb-13 sm:px-10 md:px-14"><h2 className="display text-3xl sm:text-5xl">{title}</h2>{children}</div>
+  </article>
+);
+export const slidePhoto = "absolute inset-0 h-full", slideButton = "btn bg-white! text-[#250b30]!";
+
+/** The top of the main page: `first`, then news and challenges in turns. It moves on by itself until she stops it. */
+export function Stage({ s: state, day, first }: { s: State; day: number; first: ReactNode }) {
   const { t, lang } = useApp();
   const row = useRef<HTMLUListElement>(null), [at, setAt] = useState(0), [paused, setPaused] = useState(false);
   const drag = useRef<{ x: number; left: number; from: number; moved: boolean } | null>(null), touching = useRef(false), rest = useRef(0);
-  const wave = <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10"><Swell /><div className="h-6 bg-current sm:h-12" /></div>;
   const news = turn(NEWS, day).slice(0, ON_STAGE).map((n) => (
     <article key={n.id} className="relative isolate grid overflow-hidden content-center gap-x-10 gap-y-3 bg-rose-panel px-5 pt-6 pb-12 text-white sm:px-10 md:grid-cols-2 md:items-center md:px-14">
       <div aria-hidden="true" className="contents text-plum">{wave}</div>
@@ -29,17 +41,15 @@ export function Stage({ day, welcome }: { day: number; welcome: ReactNode }) {
         <a href={n.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2 sm:mt-2">{t("fSource", { name: n.source })}</a></div>
     </article>));
   const challenge = (c: Challenge) => (
-    <article key={c.id} className="relative isolate grid overflow-hidden grid-rows-[1fr_auto] bg-plum text-white md:grid-cols-2 md:grid-rows-1">
-      <div aria-hidden="true" className="contents text-rose-panel">{wave}</div>
-      <div className="relative min-h-36 md:order-last"><Cover name={c.cover} className="absolute inset-0 h-full" /></div>
-      <div className="flex flex-col items-start justify-center px-5 pt-4 pb-13 sm:px-10 md:px-14">
-        <h2 className="display text-3xl sm:text-5xl">{c.title[lang]}</h2><p className="mt-2 sm:mt-4 sm:text-lg">{c.text[lang]}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 sm:mt-7"><Link href={`/${lang}/challenges/${c.id}`} className="btn bg-white! text-[#250b30]!">{t("fSee")}</Link>
-          <p><span className="display text-2xl tabular-nums sm:text-3xl">{c.price ?? t("chFree")}</span>{c.price && ` ${t("chOnce")}`}</p></div>
-      </div>
-    </article>);
-  const challenges = [...PAID, turn(CHALLENGES.filter((c) => !c.price), day)[0]].map(challenge);
-  const slides = [welcome, ...news.flatMap((n, i) => [n, challenges[i]])];
+    <PhotoSlide key={c.id} photo={<Cover name={c.cover} className={slidePhoto} />} title={c.title[lang]}>
+      <p className="mt-2 sm:mt-4 sm:text-lg">{c.text[lang]}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 sm:mt-7"><Link href={`/${lang}/challenges/${c.id}`} className={slideButton}>{t("fSee")}</Link>
+        <p><span className="display text-2xl tabular-nums sm:text-3xl">{c.price ?? t("chFree")}</span>{c.price && ` ${t("chOnce")}`}</p></div>
+    </PhotoSlide>);
+  // Only challenges that suit her and that she is not doing already.
+  const open = CHALLENGES.filter((c) => !barred(c, state.profile) && !state.challenges.some((a) => a.id === c.id));
+  const challenges = [...open.filter((c) => c.price), ...turn(open.filter((c) => !c.price), day).slice(0, 1)].map(challenge);
+  const slides = [first, ...news.flatMap((n, i) => [n, challenges[i]]).filter(Boolean)];
   const n = slides.length, all = [...slides.slice(-EXTRA), ...slides, ...slides.slice(0, EXTRA)];
 
   // Places in the row, copies included. The first real slide is at EXTRA.

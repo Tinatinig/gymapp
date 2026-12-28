@@ -140,7 +140,7 @@ export const running = (s: State) => s.challenges.flatMap((a) => { const c = fin
 export function ChallengeToday({ s, now }: { s: State; now: string }) {
   const { t, lang } = useApp();
   return running(s).map(({ a, c }) => { const { doneToday, finished, day, done } = standing(a, c.days, now); return finished ? null : (
-    <Link key={c.id} href={`/${lang}/challenges/${c.id}`} className="card flex items-center gap-4 hover:text-rose-deep">
-      <span className="min-w-0 flex-1"><span className="block font-semibold">{c.title[lang]}</span><span className="block text-sm text-muted">{t("chDayOf", { n: day, total: c.days })}. {t(doneToday ? "chSeeYou" : "chOpenTasks")}</span><Bar of={done / c.days} /></span><span className="text-rose"><Icon name="forward" /></span></Link>); });
+    <Link key={c.id} href={`/${lang}/challenges/${c.id}`} className="flex min-h-24 grow items-center gap-4 py-4 hover:text-rose-deep">
+      <span className="min-w-0 flex-1"><span className="block text-lg font-semibold">{c.title[lang]}</span><span className="block text-sm text-muted">{t("chDayOf", { n: day, total: c.days })}. {t(doneToday ? "chSeeYou" : "chOpenTasks")}</span><Bar of={done / c.days} /></span><span className="text-rose"><Icon name="forward" /></span></Link>); });
 }
 export const Bar = ({ of }: { of: number }) => <span aria-hidden="true" className="mt-2 block h-2 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-rose" style={{ width: `${Math.min(1, of) * 100}%` }} /></span>;

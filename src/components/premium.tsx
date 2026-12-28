@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { today } from "@/lib/dates";
-import { dayName, type Key } from "@/lib/i18n";
+import { dayName, formatDate, type Key } from "@/lib/i18n";
 import { AREAS, FULL_LIMIT, MINUTES, PLACES, STYLES, type FullChoices, type FullPlan, type FullRequest } from "@/lib/personal-types";
 import { GYM_DAYS, programGoal, type Profile } from "@/lib/plan";
 import { PRICE } from "@/lib/premium";
 import { update, useStore, type State } from "@/lib/store";
 import { ALLERGENS, DIETS, EQUIPMENT, LEVELS } from "@/lib/types";
+import { useSession } from "@/lib/auth-client";
 import { useApp } from "./context";
 import { Macros, tens } from "./dish";
 import { Cover, Food, MovePhoto } from "./media";
@@ -19,7 +20,9 @@ import { Swell } from "./waves";
 
 /** Remembered while she signs in, so she comes back here. */
 export const NEXT_KEY = "nami:next";
-const Price = () => { const { t } = useApp(); return <p className="flex items-baseline gap-2"><span className="display text-4xl tabular-nums sm:text-5xl">{PRICE}</span><span className="text-white/85">{t("prMonth")}</span></p>; };
+/** The free week comes first while she still has it, always with the price that follows. */
+export const Price = () => { const { t, canTry } = useApp(); return canTry ? <p><span className="display block text-3xl sm:text-4xl">{t("trFree")}</span><span className="text-white/85">{t("trThen")}</span></p>
+  : <p className="flex items-baseline gap-2"><span className="display text-4xl tabular-nums sm:text-5xl">{PRICE}</span><span className="text-white/85">{t("prMonth")}</span></p>; };
 
 /** Premium on the main page: the offer, or the way to her plan once it is open. */
 export function PremiumCard({ className = "" }: { className?: string }) {
@@ -40,13 +43,13 @@ export function PremiumCard({ className = "" }: { className?: string }) {
   );
 }
 
-type Props = { signedIn: boolean; asked: boolean; open: boolean; plan: FullPlan | null };
+type Props = { signedIn: boolean; asked: boolean; canTry: boolean; /** Last day of the free week while it runs. */ trialUntil: string | null; open: boolean; plan: FullPlan | null };
 export function Premium(props: Props) {
   const s = useStore(), { t } = useApp();
   return s ? <Flow s={s} {...props} /> : <Skeleton label={t("loading")} />;
 }
 
-function Flow({ s, signedIn, asked, open, plan }: Props & { s: State }) {
+function Flow({ s, signedIn, asked, canTry, trialUntil, open, plan }: Props & { s: State }) {
   const { t, lang } = useApp();
   const router = useRouter();
   const [mode, setMode] = useState<"show" | "ask" | "making">("show");
@@ -72,11 +75,11 @@ function Flow({ s, signedIn, asked, open, plan }: Props & { s: State }) {
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
       {mode === "making" ? <Making /> : mode === "ask" ? <Questions s={s} error={error} onBack={() => setMode("show")} onDone={make} />
-        : plan ? <Plan {...{ plan, open, asked }} goal={s.profile && t(programGoal(s.profile))} onNew={() => setMode("ask")} />
+        : plan ? <Plan {...{ plan, open, asked, canTry, trialUntil }} goal={s.profile && t(programGoal(s.profile))} onNew={() => setMode("ask")} />
         : <div className="grid gap-8">
           <section className="relative isolate -mx-4 overflow-hidden bg-plum text-white sm:mx-0 sm:rounded-[2rem]">
             <div className="absolute inset-x-0 bottom-0 -z-10 text-rose-panel"><Swell /><div className="h-14 bg-current" /></div>
-            <div className="grid items-center gap-x-10 gap-y-6 px-5 py-8 sm:p-10 md:grid-cols-[1.2fr_1fr]">
+            <div className="grid items-center gap-x-10 gap-y-6 px-5 pt-8 pb-20 sm:p-10 sm:pb-20 md:grid-cols-[1.2fr_1fr]">
               <div className="grid justify-items-start gap-4">
                 <h1 className="display text-4xl sm:text-5xl">{t("prHead")}</h1>
                 <p className="text-lg text-white/85">{t(open ? "prOpenText" : "prText")}</p>
@@ -84,7 +87,7 @@ function Flow({ s, signedIn, asked, open, plan }: Props & { s: State }) {
                 {signedIn ? <button type="button" className="btn min-h-14! bg-white! px-8! text-lg text-[#250b30]!" onClick={() => setMode("ask")}>{t("pMake")}</button>
                   : <><p>{t("prAccount")}</p><div className="flex flex-wrap gap-3" onClick={() => { try { sessionStorage.setItem(NEXT_KEY, "premium"); } catch { /* private mode: she returns to the main page */ } }}>
                     <Link className="btn min-h-14! bg-white! px-7! text-lg text-[#250b30]!" href={`/${lang}/sign-up`}>{t("signUp")}</Link><Link className="btn min-h-14! border border-white/50 bg-transparent! px-7! text-white!" href={`/${lang}/sign-in`}>{t("signIn")}</Link></div></>}
-                {!open && <p className="text-sm">{t("prLook")}</p>}
+                {!open && <p className="text-sm">{t(canTry ? "trNoCard" : "prLook")}</p>}
               </div>
               <div aria-hidden="true" className="grid grid-cols-2 items-end gap-3 max-md:-order-1"><Cover name="weights" className="h-40 rounded-3xl sm:h-80" /><Food eager id="salmon-vegetables" className="h-32 rounded-3xl sm:mb-10 sm:h-56" /></div>
             </div>
@@ -178,29 +181,32 @@ function Making() {
   );
 }
 
-function Plan({ plan, open, asked, goal, onNew }: { plan: FullPlan; open: boolean; asked: boolean; goal: string | null; onNew: () => void }) {
+function Plan({ plan, open, asked, canTry, trialUntil, goal, onNew }: Omit<Props, "signedIn" | "plan"> & { plan: FullPlan; goal: string | null; onNew: () => void }) {
   const { t, lang } = useApp();
   const router = useRouter();
-  const [state, setState] = useState<"idle" | "busy" | "sent">(asked ? "sent" : "idle");
+  const { refetch } = useSession();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key | null>(null);
   const renew = () => { if (confirm(t("prReplace"))) onNew(); };
-  async function ask() {
-    setState("busy"); setError(null);
+  async function send(trial: boolean) {
+    setBusy(true); setError(null);
     try {
-      const res = await fetch("/api/premium", { method: "PUT" });
+      const res = await fetch("/api/premium", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ trial }) });
       if (!res.ok) throw new Error(`ask ${res.status}`);
-      setState("sent"); router.refresh();
-    } catch (e) { console.warn(e); setError("peFailed"); setState("idle"); }
+      // The rest of the site learns about Premium from the session.
+      await refetch(); router.refresh();
+    } catch (e) { console.warn(e); setError("peFailed"); }
+    setBusy(false);
   }
   const lock = <span className="ml-auto text-muted"><Icon name="lock" size={20} /></span>;
   return (
     <div className="grid gap-10">
       <PageHead title={t(open ? "prYours" : "prReady")} text={[goal && t("forGoal", { goal }), t("prSum", { n: plan.days.length, days: plan.meals.days })].filter(Boolean).join(". ")} />
-      {!open && <section aria-labelledby="get" className="relative isolate -mx-4 -mt-10 overflow-hidden bg-plum text-white sm:mx-0 sm:rounded-[2rem]">
+      {(!open || trialUntil) && <section aria-labelledby="get" className="relative isolate -mx-4 -mt-10 overflow-hidden bg-plum text-white sm:mx-0 sm:rounded-[2rem]">
         <div className="absolute inset-x-0 bottom-0 -z-10 text-rose-panel"><Swell /><div className="h-2 bg-current" /></div>
         <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 px-5 pt-7 pb-10 sm:p-9 sm:pb-12">
-          <div className="max-w-xl"><h2 id="get" className="display text-2xl sm:text-3xl">{t(state === "sent" ? "prAsked" : "prUnlock")}</h2><p className="mt-2 text-white/90">{t(state === "sent" ? "prAskedText" : "prAskText")}</p></div>
-          {state === "sent" ? <Icon name="check" size={44} /> : <div className="grid gap-3"><Price /><button type="button" className="btn min-h-13! bg-white! px-8! text-lg text-[#250b30]!" disabled={state === "busy"} onClick={ask}>{t("prAsk")}</button></div>}
+          <div className="max-w-xl"><h2 id="get" className="display text-2xl sm:text-3xl">{trialUntil ? t("trOn", { date: formatDate(trialUntil, lang) }) : t(canTry ? "trHead" : asked ? "prAsked" : "prUnlock")}</h2><p className="mt-2 text-white/90">{t(trialUntil ? asked ? "trAsked" : "trOnText" : canTry ? "trText" : asked ? "prAskedText" : "prAskText")}</p></div>
+          {asked && !canTry ? <Icon name="check" size={44} /> : <div className="grid gap-3">{!trialUntil && <Price />}<button type="button" className="btn min-h-13! bg-white! px-8! text-lg text-[#250b30]!" disabled={busy} onClick={() => send(canTry)}>{t(canTry ? "trStart" : trialUntil ? "trKeep" : "prAsk")}</button></div>}
           {error && <div className="w-full text-ink"><ErrorNote error={error} max={FULL_LIMIT} /></div>}
         </div>
       </section>}
