@@ -16,7 +16,7 @@ export function signed(action: "upload" | "destroy", params: Record<string, stri
   return { url: `https://api.cloudinary.com/v1_1/${cloud}/image/${action}`, fields: { ...all, api_key: key, signature: sign(all, secret) } };
 }
 
-export type Photo = { id: string; thumb: string; url: string };
+export type Photo = { id: string; thumb: string; url: string; createdAt: Date };
 /** Newest first, or null when Cloudinary is not set up or does not answer. */
 export async function listPhotos(): Promise<Photo[] | null> {
   const { cloud, key, secret } = config();
@@ -27,6 +27,6 @@ export async function listPhotos(): Promise<Photo[] | null> {
   }).catch((e) => { console.error("Cloudinary list failed", e); return null; });
   if (!r?.ok) { if (r) console.error("Cloudinary list failed", r.status); return null; }
   const { resources } = (await r.json()) as { resources: { public_id: string; created_at: string }[] };
-  const at = (size: string, id: string) => `https://res.cloudinary.com/${cloud}/image/upload/${size},f_auto,q_auto/${id}`;
-  return resources.sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ public_id: id }) => ({ id, thumb: at("c_fill,w_480,h_360", id), url: at("c_limit,w_1600", id) }));
+  const at = `https://res.cloudinary.com/${cloud}/image/upload`;
+  return resources.sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ public_id: id, created_at }) => ({ id, thumb: `${at}/c_fill,w_480,h_360,q_auto/${id}.webp`, url: `${at}/${id}.webp`, createdAt: new Date(created_at) }));
 }

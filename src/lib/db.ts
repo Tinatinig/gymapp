@@ -40,5 +40,7 @@ export type PersonalDoc = {
   part?: string;
   full?: { days: FullDay[]; meals: string };
 };
+/** The address of each photo in Cloudinary, saved when the admin Photos page opens or refreshes after an upload. */
+export const photosCol = async () => (await db()).collection<{ _id: string; url: string; createdAt: Date }>("photos");
 // shortcut: no index on userId, add one when there are many thousands of plans
 export const personalCol = async () => (await db()).collection<PersonalDoc>("personal");

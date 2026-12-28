@@ -5,7 +5,7 @@ import { getViewer, requireAdmin } from "@/lib/admin";
 import { adminRole } from "@/lib/admin-access";
 import { PAID } from "@/lib/challenges";
 import { isPhotoId, signed } from "@/lib/cloudinary";
-import { db } from "@/lib/db";
+import { db, photosCol } from "@/lib/db";
 import { messagesCol } from "@/lib/messages";
 import { endOfDay, isPremium, onTrial, validUntil, type Premium } from "@/lib/premium";
 
@@ -64,11 +64,6 @@ export async function deleteMessage(id: string): Promise<boolean> {
   return deletedCount > 0;
 }
 
-/** Lets the admin's browser send one photo straight to Cloudinary, because Vercel refuses request bodies over 4.5 MB. */
-export async function signPhoto() {
-  await requireAdmin();
-  return signed("upload", { public_id: `fitwomen/${crypto.randomUUID()}`, allowed_formats: "jpg,png,webp,avif,heic" });
-}
 export async function deletePhoto(id: string): Promise<"ok" | "used" | "failed"> {
   await requireAdmin();
   if (!isPhotoId(id)) return "failed";
@@ -77,6 +72,7 @@ export async function deletePhoto(id: string): Promise<"ok" | "used" | "failed">
   if (!to) return "failed";
   const r = await fetch(to.url, { method: "POST", body: new URLSearchParams(to.fields) });
   if (!r.ok) return "failed";
+  await (await photosCol()).deleteOne({ _id: id });
   refresh();
   return "ok";
 }

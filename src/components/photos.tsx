@@ -3,19 +3,17 @@
 /* eslint-disable @next/next/no-img-element */
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { deletePhoto, signPhoto } from "@/app/[lang]/admin/actions";
+import { deletePhoto } from "@/app/[lang]/admin/actions";
 import { useApp } from "./context";
 import { Sheet } from "./sheet";
 import type { Key } from "@/lib/i18n";
+import { PHOTO_MAX, PHOTO_TYPES } from "@/lib/photo-file";
 
-async function send(file: File) {
-  const to = await signPhoto();
-  if (!to) throw new Error("Cloudinary is not set up");
-  const body = new FormData();
-  for (const [k, v] of Object.entries(to.fields)) body.append(k, v);
-  body.append("file", file);
-  const r = await fetch(to.url, { method: "POST", body });
-  if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message ?? `Error ${r.status}`);
+/** Nothing when the photo is saved, otherwise the reason. The server checks everything again. */
+async function send(file: File): Promise<Key | null> {
+  if (file.size > PHOTO_MAX) return "aPhotoBig";
+  const { ok, status } = await fetch("/api/photos", { method: "POST", body: file });
+  return ok ? null : status === 413 ? "aPhotoBig" : status === 415 ? "aPhotoType" : status === 429 ? "aPhotoLimit" : "ctFailed";
 }
 
 export function PhotoUpload() {
@@ -25,15 +23,20 @@ export function PhotoUpload() {
     if (!files.length) return;
     setBusy(true); setFailed([]);
     // One at a time, so a phone connection is not split between many large photos.
-    for (const f of files) await send(f).catch((e: Error) => { console.error(e); setFailed((l) => [...l, `${f.name} (${e.message})`]); });
+    for (const f of files) {
+      const why = await send(f).catch((e): Key => { console.error(e); return "ctFailed"; });
+      if (why) setFailed((l) => [...l, `${f.name}: ${t(why)}`]);
+      if (why === "aPhotoLimit") break;
+    }
     setBusy(false);
     router.refresh();
   }
   return (
     <div className="mb-5">
-      <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { const files = [...e.target.files!]; e.target.value = ""; void upload(files); }} />
+      <input ref={input} type="file" accept={PHOTO_TYPES} multiple hidden onChange={(e) => { const files = [...e.target.files!]; e.target.value = ""; void upload(files); }} />
       <button type="button" className="btn" disabled={busy} onClick={() => input.current!.click()}>{t(busy ? "aUploading" : "aUpload")}</button>
-      <p role="alert" className="mt-3 text-sm font-semibold text-rose-deep wrap-anywhere empty:hidden">{failed.length > 0 && t("aUploadFailed", { names: failed.join(", ") })}</p>
+      <p className="mt-2 text-sm text-muted">{t("aPhotoRules")}</p>
+      <ul role="alert" className="mt-3 text-sm font-semibold text-rose-deep wrap-anywhere empty:hidden">{failed.map((f, i) => <li key={i}>{f}</li>)}</ul>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { PhotoActions, PhotoUpload, PhotoView } from "@/components/photos";
 import { PageHead } from "@/components/ui";
 import { getViewer } from "@/lib/admin";
 import { listPhotos } from "@/lib/cloudinary";
+import { photosCol } from "@/lib/db";
 import { translator } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
 
@@ -16,6 +17,8 @@ export default async function Page({ params }: PageProps<"/[lang]/admin/photos">
   if (!viewer) redirect(`/${lang}/sign-in`);
   if (!viewer.admin) notFound();
   const photos = await listPhotos();
+  // Saved here and not in the upload, so older photos and any missed ones are added too.
+  if (photos?.length) await (await photosCol()).bulkWrite(photos.map(({ id, url, createdAt }) => ({ updateOne: { filter: { _id: id }, update: { $set: { url, createdAt } }, upsert: true } })), { ordered: false });
   return (
     <>
       <PageHead title={t("aPhotos")} text={t("aPhotosText")} back={`/${lang}/admin`} backLabel={t("aUsers")} />

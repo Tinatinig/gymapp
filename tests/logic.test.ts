@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/lib/cycle.ts";
 import { isPhotoId, sign } from "../src/lib/cloudinary.ts";
+import { isPhotoFile } from "../src/lib/photo-file.ts";
 import { adminRole } from "../src/lib/admin-access.ts";
 import { addMonths, canTry, endOfDay, isPremium, onTrial, planInfo, startTrial, validUntil } from "../src/lib/premium.ts";
 import { themeScript } from "../src/lib/theme.ts";
@@ -406,4 +407,10 @@ test("photo requests are signed as Cloudinary documents, and only our own photos
   assert.equal(sign({ timestamp: "1315060510", public_id: "sample_image", eager: "w_400,h_300,c_pad|w_260,h_200,c_crop" }, "abcd"), "bfd09f95f331f558cbd1320e67aa8d488770583e");
   assert.ok(isPhotoId(`fitwomen/${crypto.randomUUID()}`));
   for (const id of ["other/photo", "fitwomen/../x", "fitwomen/.*", null]) assert.ok(!isPhotoId(id));
+});
+
+test("only real photo files are accepted, whatever their name says", () => {
+  const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  for (const ok of ["\xff\xd8\xff\xe0", "\x89PNG\r\n\x1a\n", "RIFF\0\0\0\0WEBPVP8 ", "\0\0\0\x18ftypheic", "\0\0\0\x18ftypavif"]) assert.ok(isPhotoFile(bytes(ok)), ok);
+  for (const no of ["", "<script>alert(1)</script>", "<svg onload=alert(1)>", "<?xml version='1.0'?><svg/>", "#!/bin/sh", "%PDF-1.7", "GIF89a", "RIFF\0\0\0\0WAVE", "\0\0\0\x18ftypisom", "\x7fELF"]) assert.ok(!isPhotoFile(bytes(no)), no);
 });
