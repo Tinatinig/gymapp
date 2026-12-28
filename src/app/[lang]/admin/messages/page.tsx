@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { AdminNav } from "@/components/admin-bits";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { MessageActions } from "@/components/message-actions";
 import { PageHead } from "@/components/ui";
-import { getViewer } from "@/lib/admin";
+import { adminViewer } from "@/lib/admin";
 import { locale, translator } from "@/lib/i18n";
 import { listMessages } from "@/lib/messages";
 import type { Lang } from "@/lib/types";
@@ -13,14 +13,14 @@ export const metadata: Metadata = { robots: { index: false } };
 export const instant = false;
 
 export default async function Page({ params }: PageProps<"/[lang]/admin/messages">) {
-  const lang = (await params).lang as Lang, t = translator(lang), viewer = await getViewer();
-  if (!viewer) redirect(`/${lang}/sign-in`);
-  if (!viewer.admin) notFound();
+  const lang = (await params).lang as Lang, t = translator(lang);
+  await adminViewer(lang);
   const messages = await listMessages(), when = new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tbilisi" });
   return (
     <>
       <AutoRefresh />
-      <PageHead title={t("aMessages")} back={`/${lang}/admin`} backLabel={t("aUsers")} />
+      <AdminNav lang={lang} on="messages" />
+      <PageHead title={t("aMessages")} />
       {messages.length ? <ul className="grid gap-4">{messages.map((m) => (
         <li key={m._id} className={`card p-5! ${m.done ? "opacity-75" : ""}`}>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-semibold">{t(`ct_${m.topic}`)}</span>{m.done && <span className="tag">{t("aAnswered")}</span>}<span className="text-sm text-muted">{when.format(m.createdAt)}</span></p>

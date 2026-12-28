@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Google_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AccountSync } from "@/components/account-sync";
 import { AppContext } from "@/components/context";
 import { PushSync } from "@/components/push-sync";
 import { Shell } from "@/components/shell";
+import { VisitCount } from "@/components/visit-count";
 import { openToAll } from "@/lib/content";
 import { APP_NAME, isLang, LANGS, translator } from "@/lib/i18n";
 import { themeScript } from "@/lib/theme";
@@ -36,6 +38,7 @@ export default async function Layout({ children, params }: LayoutProps<"/[lang]"
           <Shell>{children}</Shell>
           <PushSync />
           <AccountSync />
+          <Suspense><VisitCount /></Suspense>
         </AppContext>
       </body>
     </html>
