@@ -15,7 +15,7 @@ export function AdminSwitch({ id, name, on, verified }: { id: string; name: stri
   }
   const label = t(on ? "aStopAdmin" : "aMakeAdmin");
   return <>
-    <button type="button" className="btn-quiet mt-1 text-sm" aria-label={`${label}: ${name}`} disabled={busy} onClick={send}>{label}</button>
+    <button type="button" className="btn-quiet px-3.5! text-sm whitespace-nowrap" aria-label={`${label}: ${name}`} disabled={busy} onClick={send}>{label}</button>
     <span role="alert" className="block text-sm font-semibold text-rose-deep empty:hidden">{failed && t("ctFailed")}</span>
   </>;
 }

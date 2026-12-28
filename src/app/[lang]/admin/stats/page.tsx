@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { AdminNav, Tiles, TopList } from "@/components/admin-bits";
+import { AdminShell, Figures, TopList } from "@/components/admin-bits";
 import { DayChart } from "@/components/day-chart";
-import { PageHead } from "@/components/ui";
 import { adminViewer } from "@/lib/admin";
 import { growth } from "@/lib/admin-stats";
 import { findChallenge } from "@/lib/challenges";
@@ -18,15 +17,13 @@ export default async function Page({ params }: PageProps<"/[lang]/admin/stats">)
   const g = await growth(), countries = new Intl.DisplayNames(locale(lang), { type: "region" });
   const some = (items: { name: string; n: number }[]) => items.filter((x) => x.n > 0).sort((a, b) => b.n - a.n), empty = t("stNothing");
   return (
-    <>
-      <AdminNav lang={lang} on="stats" />
-      <PageHead title={t("aStats")} text={t("stText")} />
-      <Tiles items={[
+    <AdminShell on="stats" title={t("aStats")} text={t("stText")}>
+      <Figures items={[
           { label: t("aUsers"), value: g.users }, { label: t("stNew7"), value: g.new7 }, { label: t("stNew30"), value: g.new30 },
           { label: t("stSeen7"), value: g.seen7, hint: t("stSeenHint") }, { label: t("stSeen30"), value: g.seen30, hint: t("stSeenHint") }, { label: t("aAsked"), value: g.requests, hint: t("stAskedHint") },
         ]} />
-      <DayChart title={t("stSignups")} unit={t("aUsers")} data={g.signups} />
-        <div className="grid gap-5 md:grid-cols-2">
+      <DayChart title={t("stSignups")} dates={g.signups.map((d) => d.date)} metrics={[{ key: "n", label: t("aUsers"), now: g.new30, days: g.signups.map((d) => d.n) }]} />
+        <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
           <TopList title={t("aPlan")} empty={empty} items={some([{ name: t("premium"), n: g.premium }, { name: t("aTrial"), n: g.trial }, { name: t("aFree"), n: g.free }])} />
           <TopList title={t("stMethod")} empty={empty} items={some([{ name: "Google", n: g.google }, { name: t("email"), n: g.email }])} />
           <TopList title={t("stCountries")} empty={empty} items={g.countries.map(({ name, n }) => ({ name: name ? countries.of(name) ?? name : t("aUnknown"), n }))} />
@@ -34,6 +31,6 @@ export default async function Page({ params }: PageProps<"/[lang]/admin/stats">)
           <TopList title={t("stMade")} empty={empty} items={some([{ name: t("stFull"), n: g.made.full }, { name: t("workouts"), n: g.made.workout }, { name: t("meals"), n: g.made.meals }])} />
           <TopList title={t("stChallenges")} empty={empty} items={some(g.challenges.map(({ id, n }) => ({ name: findChallenge(id)!.title[lang], n })))} />
         </div>
-    </>
+    </AdminShell>
   );
 }

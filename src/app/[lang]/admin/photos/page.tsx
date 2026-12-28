@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { AdminNav } from "@/components/admin-bits";
+import { AdminShell } from "@/components/admin-bits";
 import { PhotoActions, PhotoUpload, PhotoView } from "@/components/photos";
-import { PageHead } from "@/components/ui";
 import { adminViewer } from "@/lib/admin";
 import { listPhotos } from "@/lib/cloudinary";
 import { photosCol } from "@/lib/db";
@@ -19,15 +18,13 @@ export default async function Page({ params }: PageProps<"/[lang]/admin/photos">
   // Saved here and not in the upload, so older photos and any missed ones are added too.
   if (photos?.length) await (await photosCol()).bulkWrite(photos.map(({ id, url, createdAt }) => ({ updateOne: { filter: { _id: id }, update: { $set: { url, createdAt } }, upsert: true } })), { ordered: false });
   return (
-    <>
-      <AdminNav lang={lang} on="photos" />
-      <PageHead title={t("aPhotos")} text={t("aPhotosText")} />
+    <AdminShell on="photos" title={t("aPhotos")} text={t("aPhotosText")}>
       {photos && <PhotoUpload />}
       {photos?.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{photos.map((p) => (
-        <li key={p.id} className="card p-3!">
+        <li key={p.id} className="panel p-3">
           <PhotoView thumb={p.thumb} url={p.url} />
           <PhotoActions id={p.id} url={p.url} />
-        </li>))}</ul> : <p className="card py-10! text-center text-muted">{t(photos ? "aNoPhotos" : "aPhotosOff")}</p>}
-    </>
+        </li>))}</ul> : <p className="panel py-10 text-center text-muted">{t(photos ? "aNoPhotos" : "aPhotosOff")}</p>}
+    </AdminShell>
   );
 }

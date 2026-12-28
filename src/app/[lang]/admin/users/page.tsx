@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { AdminNav } from "@/components/admin-bits";
+import { AdminShell, Filters, SortHead } from "@/components/admin-bits";
 import { AdminSwitch } from "@/components/admin-switch";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { PlanEditor } from "@/components/plan-editor";
-import { Icon, PageHead } from "@/components/ui";
+import { PlanEditor, PlanSummary } from "@/components/plan-editor";
+import { Icon } from "@/components/ui";
 import { adminViewer } from "@/lib/admin";
-import { listUsers, PAGE, SHOW } from "@/lib/admin-data";
+import { listUsers, PAGE, SHOW, SORTS } from "@/lib/admin-data";
 import { locale, translator, type Key } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
 
@@ -16,60 +15,46 @@ export const metadata: Metadata = { robots: { index: false } };
 /** Always the current users, so nothing here can be prepared in advance. */
 export const instant = false;
 const LABEL = { all: "all", asked: "aAsked", premium: "premium", free: "aFree", new: "aNew", admins: "aAdmins" } as const satisfies Record<(typeof SHOW)[number], Key>;
-const COLS = "md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.2fr)] md:items-center md:gap-4";
-/** On phones every value carries its label. On wide screens the header row shows it. */
-const Cell = ({ label, sub, children }: { label: string; sub?: string; children: ReactNode }) => (
-  <div className="min-w-0 text-sm wrap-anywhere"><dt className="text-muted md:sr-only">{label}</dt><dd>{children}{sub && <span className="block text-muted">{sub}</span>}</dd></div>
-);
 
 export default async function Page({ params, searchParams }: PageProps<"/[lang]/admin/users">) {
   const lang = (await params).lang as Lang, t = translator(lang), viewer = await adminViewer(lang);
-  const p = await searchParams, q = typeof p.q === "string" ? p.q.trim() : "", oldest = p.sort === "oldest";
-  const show = SHOW.find((s) => s === p.show) ?? "all", page = Math.min(100_000, Math.max(1, Math.floor(Number(p.page)) || 1));
-  const { counts, rows } = await listUsers({ q, show, page, oldest }), last = Math.max(1, Math.ceil(counts[show] / PAGE));
-  const href = (to: { show?: string; page?: number; oldest?: boolean }) => {
-    const s = to.show ?? show, n = to.page ?? 1;
-    return `/${lang}/admin/users?${new URLSearchParams({ ...(q && { q }), ...(s !== "all" && { show: s }), ...((to.oldest ?? oldest) && { sort: "oldest" }), ...(n > 1 && { page: String(n) }) })}`;
+  const p = await searchParams, q = typeof p.q === "string" ? p.q.trim() : "", show = SHOW.find((s) => s === p.show) ?? "all";
+  const sort = SORTS.find((s) => s === p.sort) ?? "joined", up = p.up === "1", page = Math.min(100_000, Math.max(1, Math.floor(Number(p.page)) || 1));
+  const { counts, rows } = await listUsers({ q, show, page, sort, up }), total = counts[show], last = Math.max(1, Math.ceil(total / PAGE));
+  const href = (to: { q?: string; show?: string; page?: number; sort?: string; up?: boolean }) => {
+    const n = { q, show, sort, up, page: 1, ...to };
+    return `/${lang}/admin/users?${new URLSearchParams({ ...(n.q && { q: n.q }), ...(n.show !== "all" && { show: n.show }), ...(n.sort !== "joined" && { sort: n.sort }), ...(n.up && { up: "1" }), ...(n.page > 1 && { page: String(n.page) }) })}`;
   };
+  // Names start with A, dates with the latest. A second press turns the order around.
+  const head = (key: (typeof SORTS)[number], label: string) => <SortHead label={label} on={sort === key} up={up} href={href({ sort: key, up: sort === key ? !up : key === "name" })} />;
   // Georgian time, wherever the server runs.
   const day = new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium", timeZone: "Asia/Tbilisi" }), clock = new Intl.DateTimeFormat(locale(lang), { timeStyle: "short", timeZone: "Asia/Tbilisi" });
-  const countries = new Intl.DisplayNames(locale(lang), { type: "region" });
+  const countries = new Intl.DisplayNames(locale(lang), { type: "region" }), sub = "block text-sm text-muted";
   return (
-    <>
+    <AdminShell on="users" title={t("aUsers")}>
       <AutoRefresh />
-      <AdminNav lang={lang} on="users" />
-      <PageHead title={t("aUsers")} />
-      <nav aria-label={t("aUsers")} className="mb-5 flex overflow-x-auto border-b border-line">
-        {SHOW.map((s) => <Link key={s} href={href({ show: s })} aria-current={s === show ? "page" : undefined} className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 whitespace-nowrap sm:px-4 ${s === show ? "border-rose font-semibold text-rose" : "border-transparent text-muted hover:text-ink"}`}>{t(LABEL[s])}<span className="text-sm tabular-nums">{counts[s]}</span></Link>)}
-      </nav>
-      <Form action={`/${lang}/admin/users`} className="mb-5 flex gap-2">
-        {show !== "all" && <input type="hidden" name="show" value={show} />}{oldest && <input type="hidden" name="sort" value="oldest" />}
-        <input key={q} className="input sm:max-w-sm" type="search" name="q" defaultValue={q} placeholder={t("aFind")} aria-label={t("aFind")} /><button className="btn">{t("aSearch")}</button>
-      </Form>
-      <div className="card py-0!">
-        <div className={`hidden border-b border-line py-2 text-sm text-muted ${COLS}`}>
-          <span aria-hidden="true">{t("aUser")}</span><span aria-hidden="true">{t("aPlan")}</span><span aria-hidden="true">{t("aFrom")}</span>
-          <Link href={href({ oldest: !oldest })} aria-label={`${t("aJoined")}: ${t(oldest ? "aOldest" : "aNewest")}`} className="flex min-h-11 items-center gap-1 font-semibold text-ink">{t("aJoined")}<span className={oldest ? "rotate-180" : ""}><Icon name="down" size={16} /></span></Link>
-          <span aria-hidden="true">{t("aSeen")}</span>
-        </div>
-        <Link href={href({ oldest: !oldest })} className="flex min-h-12 items-center gap-1 border-b border-line text-sm font-semibold md:hidden">{t(oldest ? "aOldest" : "aNewest")}<span className={oldest ? "rotate-180" : ""}><Icon name="down" size={16} /></span></Link>
-        {rows.length ? <ul className="divide-y divide-line">{rows.map((u) => (
-          <li key={u.id} className={`py-4 ${COLS}`}>
-            <div className="flex min-w-0 items-center gap-3">
-              <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-blush font-semibold text-rose-deep">{[...(u.name || u.email)][0].toUpperCase()}</span>
-              <div className="min-w-0"><p className="font-semibold wrap-anywhere">{u.name || u.email}{u.isNew && <span className="tag ml-2">{t("aNew")}</span>}{u.role && <span className="tag ml-2">{t(u.role === "owner" ? "aOwner" : "aAdmin")}</span>}</p>
-                <a href={`mailto:${u.email}`} className="block py-1 text-sm text-rose wrap-anywhere hover:underline">{u.email}</a>
-                {viewer.admin === "owner" && u.role !== "owner" && <AdminSwitch id={u.id} name={u.name || u.email} on={!!u.role} verified={u.emailVerified} />}</div>
-            </div>
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 pl-14 md:contents">
-              <Cell label={t("aPlan")}><PlanEditor id={u.id} name={u.name || u.email} plan={u.plan} challenges={u.challenges} /></Cell>
-              <Cell label={t("aFrom")} sub={u.signupDevice}>{[u.signupCity, u.signupCountry && countries.of(u.signupCountry)].filter(Boolean).join(", ") || t("aUnknown")}</Cell>
-              <Cell label={t("aJoined")} sub={`${clock.format(u.createdAt)}, ${u.google ? "Google" : t("email").toLowerCase()}`}>{day.format(u.createdAt)}</Cell>
-              <Cell label={t("aSeen")} sub={u.seen && clock.format(u.seen)}>{u.seen ? day.format(u.seen) : t("aSignedOut")}</Cell>
-            </dl>
-          </li>))}</ul> : <p className="py-10 text-center text-muted">{t(show === "premium" && !q ? "aNoPremium" : "aNobody")}</p>}
+      <div className="panel overflow-hidden">
+        <Filters label={t("aUsers")} items={SHOW.map((s) => ({ key: s, label: t(LABEL[s]), n: counts[s], href: href({ show: s }), on: s === show }))} />
+        <Form action={`/${lang}/admin/users`} className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+          {show !== "all" && <input type="hidden" name="show" value={show} />}{sort !== "joined" && <input type="hidden" name="sort" value={sort} />}{up && <input type="hidden" name="up" value="1" />}
+          <input key={q} className="input min-w-0 flex-1 sm:max-w-sm" type="search" name="q" defaultValue={q} placeholder={t("aFind")} aria-label={t("aFind")} /><button className="btn-quiet"><Icon name="search" size={18} /><span className="max-sm:sr-only">{t("aSearch")}</span></button>
+          {q && <Link href={href({ q: "" })} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-rose hover:underline">{t("aClear")}</Link>}
+        </Form>
+        {rows.length ? <div className="overflow-x-auto"><table className="data-table stack">
+          <thead><tr>{head("name", t("aUser"))}{head("until", t("aPlan"))}<th scope="col" className="lg:max-xl:hidden">{t("aFrom")}</th>{head("joined", t("aJoined"))}{head("seen", t("aSeen"))}<th scope="col"><span className="sr-only">{t("aActions")}</span></th></tr></thead>
+          <tbody>{rows.map((u) => { const name = u.name || u.email; return (
+            <tr key={u.id}>
+              <td className="wide"><div className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-rose-deep">{[...name][0].toUpperCase()}</span>
+                <div className="min-w-0 lg:min-w-48"><p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold wrap-anywhere">{name}{u.role && <span className="tag">{t(u.role === "owner" ? "aOwner" : "aAdmin")}</span>}{u.isNew && <span className="tag">{t("aNew")}</span>}</p><a href={`mailto:${u.email}`} className="text-sm text-muted wrap-anywhere hover:text-rose hover:underline">{u.email}</a></div></div></td>
+              <td data-label={t("aPlan")}><PlanSummary plan={u.plan} challenges={u.challenges} /></td>
+              <td data-label={t("aFrom")} className="lg:max-xl:hidden">{[u.signupCity, u.signupCountry && countries.of(u.signupCountry)].filter(Boolean).join(", ") || (u.signupDevice ? "" : <span className="text-muted">{t("aUnknown")}</span>)}{u.signupDevice && <span className={sub}>{u.signupDevice}</span>}</td>
+              <td data-label={t("aJoined")} className="lg:whitespace-nowrap">{day.format(u.createdAt)}<span className={sub}>{clock.format(u.createdAt)}, {u.google ? "Google" : t("email").toLowerCase()}</span></td>
+              <td data-label={t("aSeen")} className="lg:whitespace-nowrap">{u.seen ? <>{day.format(u.seen)}<span className={sub}>{clock.format(u.seen)}</span></> : <span className="text-muted">{t("aSignedOut")}</span>}</td>
+              <td className="wide"><div className="flex flex-wrap gap-2 lg:justify-end 2xl:flex-nowrap"><PlanEditor id={u.id} name={name} plan={u.plan} challenges={u.challenges} />{viewer.admin === "owner" && u.role !== "owner" && <AdminSwitch id={u.id} name={name} on={!!u.role} verified={u.emailVerified} />}</div></td>
+            </tr>); })}</tbody></table></div> : <p className="px-5 py-12 text-center text-muted">{t(show === "premium" && !q ? "aNoPremium" : "aNobody")}</p>}
+        {total > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-2.5 text-sm text-muted"><p className="tabular-nums">{t("aRange", { a: Math.min(total, (page - 1) * PAGE + 1), b: Math.min(total, page * PAGE), n: total })}</p>
+          {last > 1 && <nav aria-label={t("aPages")} className="flex items-center gap-2">{page > 1 && <Link className="btn-quiet text-ink" href={href({ page: page - 1 })}>{t("back")}</Link>}{page < last && <Link className="btn-quiet text-ink" href={href({ page: page + 1 })}>{t("next")}</Link>}</nav>}</div>}
       </div>
-      {last > 1 && <nav aria-label={t("aPages")} className="mt-5 flex items-center justify-end gap-3">{page > 1 && <Link className="btn-quiet" href={href({ page: page - 1 })}>{t("back")}</Link>}<span className="text-sm text-muted tabular-nums">{page} / {last}</span>{page < last && <Link className="btn-quiet" href={href({ page: page + 1 })}>{t("next")}</Link>}</nav>}
-    </>
+    </AdminShell>
   );
 }

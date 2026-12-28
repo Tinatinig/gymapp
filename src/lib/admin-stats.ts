@@ -38,6 +38,7 @@ export async function growth() {
     seen7, seen30,
     trial: plans.filter((p) => p.trial).length, premium: plans.filter((p) => p.active && !p.trial).length, free: plans.filter((p) => !p.active).length,
     requests: users.filter((u, i) => plans[i].asked || PAID.some((c) => u.challengesAsked?.[c.id])).length,
+    ending: plans.filter((p) => p.left !== undefined && p.left <= 7).length,
     google: count(methods, "google"), email: count(methods, "credential"),
     countries: tally(users.map((u) => u.signupCountry)), devices: tally(users.map((u) => u.signupDevice)),
     made: { workout: count(made, "workout"), meals: count(made, "meals"), full: count(made, "full") },

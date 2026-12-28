@@ -33,9 +33,10 @@ export function summarize(all: Visit[]) {
   };
 }
 
+/** The same numbers for every single day. The code of a visitor changes with the day, so no visit runs into the next one. */
 export function perDay(visits: Visit[], from: string, to: string) {
-  const days = Map.groupBy(visits, (v) => adminDay(v.at)), out: { date: string; visitors: number; views: number }[] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) { const list = days.get(date) ?? []; out.push({ date, visitors: unique(list), views: list.length }); }
+  const days = Map.groupBy(visits, (v) => adminDay(v.at)), out: ({ date: string } & ReturnType<typeof summarize>)[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) out.push({ date, ...summarize(days.get(date) ?? []) });
   return out;
 }
 

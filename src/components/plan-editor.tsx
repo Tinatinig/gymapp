@@ -7,19 +7,26 @@ import { addMonths, adminDay, type PlanInfo } from "@/lib/premium";
 import { useApp } from "./context";
 import { Sheet } from "./sheet";
 
-/** A user's plan in the admin list, and the window that changes it. */
 type Owned = { id: string; open?: string; asked?: string }[];
-export function PlanEditor({ id, name, plan, challenges }: { id: string; name: string; plan: PlanInfo; challenges: Owned }) {
-  const { t, lang } = useApp();
-  const [open, setOpen] = useState(false);
-  const date = (iso: string) => `${formatDate(iso, lang)} ${iso.slice(0, 4)}`;
+const useDate = () => { const { lang } = useApp(); return (iso: string) => `${formatDate(iso, lang)} ${iso.slice(0, 4)}`; };
+
+/** The plan in two short lines. What waits for an answer stands out. */
+export function PlanSummary({ plan, challenges }: { plan: PlanInfo; challenges: Owned }) {
+  const { t, lang } = useApp(), date = useDate(), open = challenges.filter((c) => c.open).length;
   return <>
-    {plan.active ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t(plan.trial ? "aTrial" : "premium")}</span> : t("aFree")}
-    {plan.since && <span className="block text-muted">{plan.active ? plan.until ? t("aUntil", { date: date(plan.until) }) : t("aNoEnd") : t("aEnded", { date: date(plan.until!) })}</span>}
-    {plan.left !== undefined && <span className={`block ${plan.left <= 7 ? "font-semibold text-rose-deep" : "text-muted"}`}>{t("aLeft", { n: plan.left })}</span>}
-    {plan.asked && <span className="block font-semibold text-rose-deep">{t("aAskedOn", { date: date(plan.asked) })}</span>}
-    {challenges.map((c) => (c.open || c.asked) && <span key={c.id} className={`block ${c.open ? "" : "font-semibold text-rose-deep"}`}>{findChallenge(c.id)?.title[lang]}: {c.open ? t("aOpened") : t("aAskedShort", { date: date(c.asked!) })}</span>)}
-    <button type="button" aria-haspopup="dialog" aria-label={`${t("aChange")}: ${name}`} onClick={() => setOpen(true)} className="flex min-h-11 items-center text-left font-semibold text-rose hover:underline">{t("aChange")}</button>
+    <span className="flex flex-wrap items-center gap-x-2">{plan.active ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t(plan.trial ? "aTrial" : "premium")}</span> : t("aFree")}
+      {plan.left !== undefined && <span className={plan.left <= 7 ? "font-semibold text-rose-deep" : ""}>{t("aLeft", { n: plan.left })}</span>}</span>
+    <span className="block text-sm text-muted">{[plan.since && (plan.active ? (plan.until ? t("aUntil", { date: date(plan.until) }) : t("aNoEnd")) : t("aEnded", { date: date(plan.until!) })), open > 0 && t("aPaid", { n: open })].filter(Boolean).join(". ")}</span>
+    {plan.asked && <span className="block text-sm font-semibold text-rose-deep">{t("aAskedOn", { date: date(plan.asked) })}</span>}
+    {challenges.map((c) => c.asked && !c.open && <span key={c.id} className="block text-sm font-semibold text-rose-deep">{findChallenge(c.id)?.title[lang]}: {t("aAskedShort", { date: date(c.asked) })}</span>)}
+  </>;
+}
+
+export function PlanEditor({ id, name, plan, challenges }: { id: string; name: string; plan: PlanInfo; challenges: Owned }) {
+  const { t } = useApp(), date = useDate();
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" aria-haspopup="dialog" aria-label={`${t("aChange")}: ${name}`} onClick={() => setOpen(true)} className="btn-quiet px-3.5! text-sm whitespace-nowrap">{t("aChange")}</button>
     {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><Editor {...{ id, name, plan, date }} onDone={() => setOpen(false)} /><ChallengeRights {...{ id, challenges, date }} /></Sheet>}
   </>;
 }

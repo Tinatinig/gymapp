@@ -8,12 +8,14 @@ import { adminDay, planInfo } from "./premium";
 import type { Signup } from "./signup";
 
 export const PAGE = 50, SHOW = ["all", "asked", "premium", "free", "new", "admins"] as const;
+/** `until` is the last day of Premium. */
+export const SORTS = ["joined", "name", "until", "seen"] as const;
 export type Show = (typeof SHOW)[number];
 type UserDoc = Signup & Rights & { _id: ObjectId; name: string; email: string; emailVerified: boolean; adminSince?: Date; createdAt: Date; premiumSince?: Date; premiumUntil?: Date | null; premiumRequestedAt?: Date; trialSince?: Date };
 
 const dayOf = (at?: Date) => at && adminDay(at);
 /** Contact and sign-up details only. Health data stays out of the admin page. */
-export async function listUsers({ q, show, page, oldest }: { q: string; show: Show; page: number; oldest: boolean }) {
+export async function listUsers({ q, show, page, sort, up }: { q: string; show: Show; page: number; sort: (typeof SORTS)[number]; up: boolean }) {
   await requireAdmin();
   const d = await db(), users = d.collection<UserDoc>("user"), now = new Date(), since = new Date(now.getTime() - 7 * 86_400_000);
   // The same rule as isPremium.
@@ -22,10 +24,18 @@ export async function listUsers({ q, show, page, oldest }: { q: string; show: Sh
     // The same rule as adminRole.
     admins: { $or: [{ adminSince: { $type: "date" } }, { emailVerified: true, email: { $in: ownerEmails(process.env.ADMIN_EMAIL) } }] } };
   const text = { $regex: q.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
-  const match = (s: Show): Filter<UserDoc> => ({ $and: [only[s], q ? { $or: [{ name: text }, { email: text }] } : {}] }), order = oldest ? 1 : -1;
+  const match = (s: Show): Filter<UserDoc> => ({ $and: [only[s], q ? { $or: [{ name: text }, { email: text }] } : {}] }), order = up ? 1 : -1;
+  // Without an end date Premium lasts longest. Those who never had it always come last, and so do those who signed out.
+  const never = new Date(up ? 8.64e15 : 0);
+  const by = { joined: "$createdAt", name: { $toLower: { $ifNull: ["$name", "$email"] } }, until: { $cond: [{ $not: ["$premiumSince"] }, never, { $ifNull: ["$premiumUntil", new Date("9999-01-01")] }] }, seen: { $ifNull: [{ $max: "$sessions.updatedAt" }, never] } }[sort];
   const [counts, docs] = await Promise.all([
     Promise.all(SHOW.map((s) => users.countDocuments(match(s)))),
-    users.find(match(show), { projection: { name: 1, email: 1, emailVerified: 1, adminSince: 1, createdAt: 1, premiumSince: 1, premiumUntil: 1, premiumRequestedAt: 1, trialSince: 1, challenges: 1, challengesAsked: 1, signupCountry: 1, signupCity: 1, signupDevice: 1 } }).sort({ createdAt: order, _id: order }).skip((page - 1) * PAGE).limit(PAGE).toArray(),
+    users.aggregate<UserDoc>([
+      { $match: match(show) },
+      ...(sort === "seen" ? [{ $lookup: { from: "session", localField: "_id", foreignField: "userId", pipeline: [{ $project: { updatedAt: 1 } }], as: "sessions" } }] : []),
+      { $set: { by } }, { $sort: { by: order, _id: order } }, { $skip: (page - 1) * PAGE }, { $limit: PAGE },
+      { $project: { name: 1, email: 1, emailVerified: 1, adminSince: 1, createdAt: 1, premiumSince: 1, premiumUntil: 1, premiumRequestedAt: 1, trialSince: 1, challenges: 1, challengesAsked: 1, signupCountry: 1, signupCity: 1, signupDevice: 1 } },
+    ]).toArray(),
   ]);
   const mine = { userId: { $in: docs.map((u) => u._id) } };
   const [accounts, seen] = await Promise.all([

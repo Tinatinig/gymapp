@@ -18,7 +18,7 @@ test("no visits give zeros", () => {
   assert.deepEqual(pages, []);
 });
 test("days follow the Georgian calendar and empty ones are filled in", () => {
-  assert.deepEqual(perDay([view("a", "2026-01-01T21:00:00Z"), view("a", "2026-01-01T21:01:00Z")], "2026-01-01", "2026-01-03"),
+  assert.deepEqual(perDay([view("a", "2026-01-01T21:00:00Z"), view("a", "2026-01-01T21:01:00Z")], "2026-01-01", "2026-01-03").map(({ date, visitors, views }) => ({ date, visitors, views })),
     [{ date: "2026-01-01", visitors: 0, views: 0 }, { date: "2026-01-02", visitors: 1, views: 2 }, { date: "2026-01-03", visitors: 0, views: 0 }]);
 });
 test("only public pages are counted, without private ids", () => {

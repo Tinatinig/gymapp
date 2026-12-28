@@ -14,5 +14,9 @@ export async function traffic(days: number) {
   // shortcut: reads at most 200,000 views and adds them up here, group them in the database when there are more
   const all = await (await visitsCol()).find({ at: { $gte: before } }, { projection: { _id: 0 } }).sort({ at: -1 }).limit(200_000).toArray();
   const recent = all.filter((v) => v.at >= start), online = new Date(Date.now() - 5 * 60_000);
-  return { now: summarize(recent), before: summarize(all.filter((v) => v.at < start)), days: perDay(recent, from, today), online: new Set(all.filter((v) => v.at >= online).map((v) => v.visitor)).size };
+  return {
+    now: summarize(recent), before: summarize(all.filter((v) => v.at < start)),
+    days: perDay(recent, from, today), old: perDay(all, addDays(from, -days), addDays(from, -1)),
+    online: new Set(all.filter((v) => v.at >= online).map((v) => v.visitor)).size,
+  };
 }

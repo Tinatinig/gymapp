@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminNav, Tiles } from "@/components/admin-bits";
+import { AdminShell, Panel, TopList } from "@/components/admin-bits";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { DayChart } from "@/components/day-chart";
-import { PageHead } from "@/components/ui";
+import { TrafficChart } from "@/components/traffic-chart";
+import { Icon } from "@/components/ui";
 import { adminViewer } from "@/lib/admin";
 import { growth, newestUsers } from "@/lib/admin-stats";
 import { locale, translator } from "@/lib/i18n";
@@ -18,24 +18,30 @@ export const instant = false;
 export default async function Page({ params }: PageProps<"/[lang]/admin">) {
   const lang = (await params).lang as Lang, t = translator(lang), base = `/${lang}/admin`;
   await adminViewer(lang);
-  const [visits, g, newest, open] = await Promise.all([traffic(7), growth(), newestUsers(5), countOpen()]);
-  const [yesterday, today] = visits.days.slice(-2), day = new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium", timeZone: "Asia/Tbilisi" });
+  const [data, g, newest, open] = await Promise.all([traffic(7), growth(), newestUsers(6), countOpen()]);
+  const today = data.days.at(-1)!, day = new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium", timeZone: "Asia/Tbilisi" });
+  const waiting = [{ label: t("aWaiting"), n: g.requests, href: "/users?show=asked" }, { label: t("aUnanswered"), n: open, href: "/messages" }, { label: t("aEnding"), n: g.ending, href: "/users?show=premium&sort=until&up=1" }].filter((w) => w.n > 0);
+  const more = (href: string) => <Link href={`${base}${href}`} className="text-sm font-semibold text-rose hover:underline">{t("aSeeAll")}</Link>;
   return (
-    <>
+    <AdminShell on="overview" title={t("aOverview")} aside={<p className="text-sm text-muted"><span className="font-semibold text-ink tabular-nums">{t("aOnline")}: {data.online}</span>, {t("aVisitorsToday").toLowerCase()}: <span className="font-semibold text-ink tabular-nums">{today.visitors}</span></p>}>
       <AutoRefresh />
-      <AdminNav lang={lang} on="overview" />
-      <PageHead title={t("aOverview")} />
-      <Tiles items={[
-        { label: t("aOnline"), value: visits.online, hint: t("aOnlineHint"), href: `${base}/traffic` },
-        { label: t("aVisitorsToday"), value: today.visitors, hint: t("aYesterday", { n: yesterday.visitors }), href: `${base}/traffic` },
-        { label: t("aViewsToday"), value: today.views, hint: t("aYesterday", { n: yesterday.views }), href: `${base}/traffic` },
-        { label: t("aNewWeek"), value: g.new7, href: `${base}/users?show=new` },
-        { label: t("aWaiting"), value: g.requests, href: `${base}/users?show=asked` },
-        { label: t("aUnanswered"), value: open, href: `${base}/messages` },
-      ]} />
-      <DayChart title={t("aPerDay")} unit={t("aVisitors")} data={visits.days.map((d) => ({ date: d.date, n: d.visitors }))} />
-      <section className="card p-5!"><div className="mb-1 flex items-center justify-between gap-4"><h2 className="font-semibold">{t("aNewUsers")}</h2><Link href={`${base}/users`} className="inline-flex min-h-11 items-center text-sm font-semibold text-rose hover:underline">{t("aUsers")}</Link></div>
-        <ul className="divide-y divide-line">{newest.map((u) => <li key={u.email} className="flex flex-wrap items-center justify-between gap-x-4 py-3"><span className="min-w-0 font-semibold wrap-anywhere">{u.name || u.email}{u.name && <span className="block text-sm font-normal text-muted">{u.email}</span>}</span><span className="text-sm text-muted">{day.format(u.createdAt)}</span></li>)}</ul></section>
-    </>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_1fr]">
+        <Panel title={t("aAttention")} className="xl:col-start-2">
+          {waiting.length ? <ul className="-mx-2">{waiting.map((w) => <li key={w.href}><Link href={`${base}${w.href}`} className="flex min-h-12 items-center gap-3 rounded-xl px-2 hover:bg-blush/50"><span className="grid h-7 min-w-7 place-items-center rounded-full bg-rose px-2 text-sm font-semibold text-on tabular-nums">{w.n}</span><span className="flex-1">{w.label}</span><Icon name="forward" size={18} /></Link></li>)}</ul>
+            : <p className="flex items-center gap-2 text-muted"><Icon name="check" size={18} />{t("aAllDone")}</p>}
+        </Panel>
+        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <div className="mb-3 flex items-center justify-between gap-4"><h2 className="font-semibold">{t("aTraffic")}, {t("aLastDays").toLowerCase()}</h2>{more("/traffic")}</div>
+          <TrafficChart lang={lang} data={data} />
+          <section className="panel overflow-hidden"><div className="flex items-center justify-between gap-4 px-5 pt-4 pb-1"><h2 className="font-semibold">{t("aNewUsers")}</h2>{more("/users")}</div>
+            <table className="data-table"><thead><tr><th scope="col">{t("aUser")}</th><th scope="col" className="text-right!">{t("aJoined")}</th></tr></thead>
+              <tbody>{newest.map((u) => <tr key={u.email}><td className="wrap-anywhere"><span className="font-semibold">{u.name || u.email}</span>{u.name && <span className="block text-sm text-muted">{u.email}</span>}</td><td className="text-right whitespace-nowrap text-muted tabular-nums">{day.format(u.createdAt)}</td></tr>)}</tbody></table></section>
+        </div>
+        <div className="grid min-w-0 gap-5 md:max-xl:grid-cols-2 xl:col-start-2">
+          <TopList title={t("aTopPages")} items={data.now.pages.slice(0, 5).map((x) => ({ name: x.name === "/" ? t("today") : x.name, n: x.visitors }))} empty={t("aNoVisits")} />
+          <TopList title={t("aSources")} items={data.now.sources.slice(0, 5).map((x) => ({ name: x.name || t("aDirect"), n: x.visitors }))} empty={t("aNoVisits")} />
+        </div>
+      </div>
+    </AdminShell>
   );
 }
