@@ -8,10 +8,10 @@ import { useApp } from "./context";
 import { Icon, LockPanel, PageHead, Skeleton } from "./ui";
 import { WorkoutCard } from "./workout-bits";
 export function WeekPlan({ workouts }: { workouts: Workout[] }) {
-  const { t, lang, unlocked } = useApp();
+  const { t, lang, unlocked, locked } = useApp();
   const s = useStore();
   if (!s) return <Skeleton label={t("loading")} />;
-  const plan = s.profile && unlocked ? weeklyPlan(s.profile, workouts) : [];
+  const plan = s.profile && unlocked ? weeklyPlan(s.profile, workouts.filter((w) => !locked(w))) : [];
   return (
     <>
       <PageHead title={t("weeklyPlan")} text={t("weeklyPlanText")} back={`/${lang}/workouts`} backLabel={t("workouts")} />

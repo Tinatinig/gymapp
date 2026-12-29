@@ -4,9 +4,9 @@ import bpy,sys,math,json,os,importlib.util
 import numpy as np
 from mathutils import Matrix,Vector,Quaternion
 A=sys.argv[sys.argv.index("--")+1:]; EX=os.path.abspath(A[0]); mode=A[1]; OUT=A[A.index("--out")+1]; HERE=os.path.dirname(os.path.abspath(__file__))
-bpy.ops.wm.open_mainfile(filepath=HERE+"/char.blend"); D=bpy.data; sc=bpy.context.scene
-rig=D.objects["Human.rig"]; body=D.objects["Human"]; rig.matrix_world=Matrix()
 sp=importlib.util.spec_from_file_location("ex",EX); ex=importlib.util.module_from_spec(sp); sp.loader.exec_module(ex); X=ex.EX
+bpy.ops.wm.open_mainfile(filepath=HERE+("/char_mama.blend" if X.get("body")=="mama" else "/char.blend")); D=bpy.data; sc=bpy.context.scene
+rig=D.objects["Human.rig"]; body=D.objects["Human"]; rig.matrix_world=Matrix()
 B={b.name:b for b in rig.data.bones}
 H=lambda n:np.array(B[n].head_local); T=lambda n:np.array(B[n].tail_local)
 nz=lambda v:np.asarray(v,float)/max(np.linalg.norm(v),1e-9)
@@ -177,6 +177,15 @@ for k in X["primary"]:
 for k in X.get("secondary",[]):
     m,f=msk(k); warm=np.maximum(warm,m)
 for k,a in(("hot",hot),("warm",warm*(1-hot)),("fib",fib)): me.attributes[k].data.foreach_set("value",a.astype(np.float32))
+brk=None
+if any("breath" in p for _,p in keys): # breath 0..1: the ribs and belly widen, as a shape key made here so that the .blend files need nothing
+    body.shape_key_add(name="rest"); brk=body.shape_key_add(name="breath"); ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); co=np.zeros(n*3,np.float32); me.vertices.foreach_get("co",co); co=co.reshape(-1,3)
+    ga={g.index for g in body.vertex_groups if g.name.startswith(("upperarm","lowerarm","wrist","finger","metacarpal"))}; wa=np.array([sum(g.weight for g in v.groups if g.group in ga) for v in me.vertices])
+    w_=.022*ss(.95,1.10,co[:,2])*ss(1.36,1.24,co[:,2])*ss(.07,.0,co[:,1])*ss(.4,.1,wa); d_=co*(1,1,0); d_/=np.maximum(np.linalg.norm(d_,axis=1),.02)[:,None]; brk.data.foreach_set("co",(co+d_*w_[:,None]).astype(np.float32).ravel())
+def put_breath(p,frame=None):
+    if brk:
+        brk.value=p.get("breath",0)
+        if frame is not None: brk.keyframe_insert("value",frame=frame)
 SKIP={"body","nipple","genitals","ears","scalp","lips","fingernails","toenails"}
 actn=D.materials["Body"].node_tree.nodes["Act"].outputs[0]; act=lambda p:.35+.65*p.get("act",1)
 def frames(): # the poses of all frames; hand turns are averaged over a few frames so that a palm never flips at once
@@ -329,7 +338,7 @@ if mode in("--sheet","--still","--strip"):
     if mode=="--sheet": r.resolution_percentage=60; sc.eevee.taa_render_samples=8
     r.image_settings.file_format='JPEG' if mode=="--still" else 'PNG'; r.image_settings.quality=86
     for i,t in enumerate(ts):
-        o,J=solve(at(t)); apply(o); put_bells(J); put_machine(J,t); put_floor(t); actn.default_value=act(at(t)); r.filepath=f"{OUT}/{name}"+(".jpg" if mode=="--still" else f"_s{i}.png"); bpy.ops.render.render(write_still=True); fs.append(r.filepath)
+        o,J=solve(at(t)); apply(o); put_bells(J); put_machine(J,t); put_floor(t); put_breath(at(t)); actn.default_value=act(at(t)); r.filepath=f"{OUT}/{name}"+(".jpg" if mode=="--still" else f"_s{i}.png"); bpy.ops.render.render(write_still=True); fs.append(r.filepath)
     if mode=="--sheet":
         ims=[]
         for f in fs:
@@ -340,6 +349,6 @@ if mode in("--sheet","--still","--strip"):
 else:
     P_=frames()
     for i in range(N):
-        p=P_[i]; o,J=solve(p); apply(o,i+1); put_bells(J,i+1); put_machine(J,i/N,i+1); put_floor(i/N,i+1); actn.default_value=act(p); actn.keyframe_insert("default_value",frame=i+1)
+        p=P_[i]; o,J=solve(p); apply(o,i+1); put_bells(J,i+1); put_machine(J,i/N,i+1); put_floor(i/N,i+1); put_breath(p,i+1); actn.default_value=act(p); actn.keyframe_insert("default_value",frame=i+1)
     sc.frame_start,sc.frame_end=1,N; s=r.image_settings; s.media_type='VIDEO'; s.file_format='FFMPEG'; r.ffmpeg.format='MPEG4'; r.ffmpeg.codec='H264'; r.ffmpeg.constant_rate_factor='MEDIUM'; r.ffmpeg.audio_codec='NONE'; r.ffmpeg.gopsize=30
     r.filepath=f"{OUT}/{name}.mp4"; r.use_file_extension=False; bpy.ops.render.render(animation=True); print("VIDEO",r.filepath,N,"frames")

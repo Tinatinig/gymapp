@@ -17,6 +17,7 @@ A new exercise also needs its id in `CLIPS` in `src/lib/media.ts`.
 ## File format: see exercises/Butt_Lift_Bridge.py and exercises/Goblet_Squat.py
 EX = dict(primary=[...], secondary=[...], props=[...], secs=, cam=(azimuth, elevation), keys=[(t, pose), ...], ...)
 - First key t=0; the last key eases back to the first at t=1. Repeat a pose at two times to hold it. Motion eases in and out between keys.
+- body="mama": the pregnant model, char_mama.blend, made once with `blender -b --python build.py -- --mama` (same skeleton, so poses transfer).
 - Muscle names are the keys of `M` in build.py; ".L"/".R" suffix lights one side only (use it when only one side works).
 - props: "mat", "dumbbells" (one in each hand), "dumbbell_L"/"dumbbell_R", "dumbbell_both" (one bell upright between both palms; tilt with EX["bell_axis"]).
   mat_at=(x,y), mat_size=(width, length along y; default .72 x 1.95). Mat top is z=.006. The body should lie well inside the mat.
@@ -42,6 +43,7 @@ Metres, floor z=0. At rest she stands facing -y, her LEFT is +x, up is +z. She i
   - Hand: fingers=(world direction), palm=(world direction the palm faces). Without fingers the hand continues the forearm. grip 0 = open .. 1 = fist (use .75-.85 around a dumbbell handle; .1 for a flat hand).
   - Flat hand on the floor: wrist z about .05-.06, palm=(0,0,-1), fingers horizontal. Dumbbell: the handle runs across the palm; a wrist-to-handle distance is about 9 cm along the fingers direction.
   - shrug=deg raises that shoulder, reach=deg moves the shoulder blade forward (- = pulls it back).
+- breath 0..1 widens the ribs and belly by up to 2 cm (for breathing exercises).
 - Shared values can go in EX["base"] = {...}; each key overrides them. For alternating sides write out both halves of the loop. Every key must describe a limb the same way (always target or always angles), or it will jump.
 - Bone lengths: thigh .39, shin .43, upper arm .245, forearm .21, wrist to fingertips .17, hip to shoulder about .45.
 

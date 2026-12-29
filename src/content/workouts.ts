@@ -1,10 +1,10 @@
 import type { Level, Program, ProgramGoal, Workout, WorkoutItem, WorkoutType } from "../lib/types.ts";
 import { estimateMinutes } from "../lib/duration.ts";
+import { hold, reps } from "./dose.ts";
 import { withSpanish } from "./es.ts";
 import { exercises } from "./exercises.ts";
+import { mamaPrograms, mamaWorkouts } from "./mama.ts";
 
-const reps = (exercise: string, sets: number, n: number, rest = 30): WorkoutItem => ({ exercise, sets, reps: n, secs: 0, rest });
-const hold = (exercise: string, sets: number, secs: number, rest = 10): WorkoutItem => ({ exercise, sets, reps: 0, secs, rest });
 
 const w = (
   _id: string, type: WorkoutType, level: Level, muscles: string[],
@@ -151,15 +151,7 @@ export const workouts: Workout[] = [
     ["Home full body", "Strength and pulse with bodyweight only."],
     ["მთელი ტანი სახლში", "ძალა და პულსი მხოლოდ საკუთარი წონით."],
     [hold("Arm_Circles", 1, 30), hold("Jumping_Jacks", 1, 40, 30), reps("Bodyweight_Walking_Lunge", 3, 20, 40), reps("Pushups", 3, 8, 45), reps("Butt_Lift_Bridge", 3, 18, 30), hold("Side_Bridge", 2, 40, 30), hold("Mountain_Climbers", 3, 30, 30), hold("Runners_Stretch", 1, 60), hold("Childs_Pose", 1, 60, 0)]),
-
-  w("prenatal-gentle", "prenatal", "beginner", ["back", "hips"],
-    ["Gentle pregnancy movement", "Upright and all-fours movement at an easy pace."],
-    ["ნაზი მოძრაობა ორსულობისას", "მშვიდი მოძრაობები დგომით და ოთხზე."],
-    [hold("Shoulder_Circles", 2, 45, 15), hold("Cat_Stretch", 2, 45, 20), reps("Side_Leg_Raises", 2, 16, 30), hold("Upward_Stretch", 2, 30, 20), hold("Standing_Lateral_Stretch", 2, 50, 15), hold("Side_Neck_Stretch", 1, 60, 0)]),
-  w("postnatal-reconnect", "postnatal", "beginner", ["core", "hips"],
-    ["Postnatal reconnect", "Small movements to find your core again."],
-    ["აღდგენა მშობიარობის შემდეგ", "მცირე მოძრაობები მუცლის კუნთების თანდათან გასააქტიურებლად."],
-    [hold("Shoulder_Circles", 2, 45, 15), hold("Upward_Stretch", 2, 30, 20), hold("Cat_Stretch", 2, 45, 20), reps("Pelvic_Tilt_Into_Bridge", 2, 8, 40), hold("Childs_Pose", 1, 60, 0)]),
+  ...mamaWorkouts,
 ];
 
 const p = (
@@ -211,14 +203,7 @@ export const programs: Program[] = [
     ["Start stretching", "Three sessions a week, about ten minutes each, for hips, back and shoulders."],
     ["დაიწყე გაჭიმვა", "კვირაში სამი, დაახლოებით ათწუთიანი ვარჯიში თეძოებისთვის, ზურგისა და მხრებისთვის."],
     ["stretch-full-body", "mobility-hips-shoulders", "yoga-morning"]),
-  p("prenatal-4-weeks", "mother", "prenatal", "beginner", 4, false,
-    ["Gentle pregnancy", "The same calm session twice a week. Ask your doctor or midwife first."],
-    ["ნაზი ვარჯიში ორსულობისას", "ერთი და იგივე მშვიდი ვარჯიში კვირაში ორჯერ. ჯერ ჰკითხეთ ექიმს."],
-    ["prenatal-gentle", "prenatal-gentle"]),
-  p("postnatal-4-weeks", "mother", "postnatal", "beginner", 4, false,
-    ["Back to movement after birth", "One short session three times a week, once your doctor says you may exercise."],
-    ["დაბრუნება მოძრაობაში მშობიარობის შემდეგ", "ერთი მოკლე ვარჯიში კვირაში სამჯერ, მას შემდეგ, რაც ექიმი ნებას დაგრთავთ."],
-    ["postnatal-reconnect", "postnatal-reconnect", "postnatal-reconnect"]),
+  ...mamaPrograms,
   p("gym-start-4-weeks", "maintain", "machines", "beginner", 4, false,
     ["First month in the gym", "Two full-body sessions in turn, three days a week. Learn the machines without hurry."],
     ["პირველი თვე დარბაზში", "ორი ვარჯიში მთელი ტანისთვის მონაცვლეობით, კვირაში სამი დღე. აუჩქარებლად გაეცანით ტრენაჟორებს."],

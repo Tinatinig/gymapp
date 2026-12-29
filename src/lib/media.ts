@@ -78,6 +78,37 @@ export const CLIPS = new Set<string>([
   "Upward_Stretch",
   "Wide-Grip_Lat_Pulldown",
   "Worlds_Greatest_Stretch",
+  "Mama_Breathing",
+  "Mama_Cat_Cow",
+  "Mama_Bird_Dog",
+  "Mama_Rock_Back",
+  "Mama_Butterfly",
+  "Mama_Side_Stretch",
+  "Mama_Chair_Squat",
+  "Mama_Wall_Pushup",
+  "Mama_March",
+  "Mama_Side_Step",
+  "Mama_Calf_Raise",
+  "Mama_Wide_Squat",
+  "Mama_Standing_Leg_Lift",
+  "Mama_Deep_Squat",
+  "Mama_Clam",
+  "Mama_Side_Leg_Lift",
+  "Mama_Side_Plank",
+  "Mama_Row",
+  "Mama_Press",
+  "Mama_Curl",
+  "Post_Breathing",
+  "Post_Heel_Slide",
+  "Post_Knee_Fallout",
+  "Post_Toe_Tap",
+  "Post_Clam",
+  "Post_Bird_Dog",
+  "Post_Wall_Pushup",
+  "Post_Chair_Squat",
+  "Post_Side_Plank",
+  "Post_Chest_Opener",
+  "Post_Open_Book",
 ]);
 /** Each photo with what it shows. */
 export const FOOD = new Map<string, string>([
@@ -150,7 +181,7 @@ const SIMILAR: Record<string, string> = { "chicken-bulgur": "chicken-buckwheat" 
 export const photoOf = (r: { _id: string; photo?: string }, meal: keyof typeof BY_MEAL) =>
   FOOD.has(r._id) ? r._id : r.photo && FOOD.has(r.photo) ? r.photo : SIMILAR[r._id] ?? BY_MEAL[meal];
 
-/** The exercise whose picture stands for a library workout. Prenatal and postnatal keep their own cover photo. */
+/** The exercise whose picture stands for a library workout. */
 const FACE: Record<string, string> = {
   "pilates-first-steps": "Pelvic_Tilt_Into_Bridge", "pilates-core": "Air_Bike", "pilates-glutes": "Glute_Kickback",
   "yoga-morning": "Kneeling_Hip_Flexor", "yoga-evening": "Seated_Floor_Hamstring_Stretch", "yoga-strength-flow": "Worlds_Greatest_Stretch",
@@ -159,11 +190,15 @@ const FACE: Record<string, string> = {
   "gym-first-day": "Leg_Press", "gym-second-day": "Seated_Cable_Rows", "burn-legs-uphill": "Treadmill_Incline_Walk", "burn-upper-stairs": "Stair_Climber", "burn-full-mix": "Treadmill_Walk", "burn-run-intervals": "Treadmill_Run",
   "build-lower": "Smith_Machine_Squat", "build-upper": "Wide-Grip_Lat_Pulldown", "build-full": "Leverage_Chest_Press", "tone-glutes-uphill": "Hip_Thrust_Machine", "tone-legs-core-stairs": "Leg_Extensions", "home-burn": "Butt_Lift_Bridge",
   "stretch-full-body": "Runners_Stretch", "stretch-gentle": "Hug_Knees_To_Chest", "mobility-hips-shoulders": "Upward_Stretch",
+  "prenatal-gentle": "Mama_Wall_Pushup", "prenatal-pelvic-floor": "Mama_Breathing", "postnatal-reconnect": "Post_Breathing", "postnatal-posture": "Post_Chest_Opener",
+  "mama-t1-strength": "Mama_Row", "mama-t1-energy": "Mama_Side_Step", "mama-t2-lower": "Mama_Wide_Squat", "mama-t2-upper": "Mama_Press", "mama-t2-cardio": "Mama_March",
+  "mama-t3-steady": "Mama_Chair_Squat", "mama-t3-arms": "Mama_Curl", "mama-t3-open": "Mama_Butterfly", "mama-birth-ready": "Mama_Rock_Back", "mama-birth-moves": "Mama_Deep_Squat",
+  "mama-back-relief": "Mama_Cat_Cow", "mama-legs-relief": "Mama_Calf_Raise", "mama-sleep": "Mama_Side_Stretch", "mama-csection-start": "Post_Heel_Slide", "mama-csection-posture": "Side_Neck_Stretch",
+  "mama-rebuild-core": "Post_Toe_Tap", "mama-rebuild-body": "Post_Wall_Pushup", "mama-strong-lower": "Split_Squats", "mama-strong-upper": "Bent_Over_Two-Dumbbell_Row", "mama-strong-cardio": "Arm_Circles",
   "home-glutes": "Bodyweight_Squat", "home-core": "Plank", "home-full-body": "Mountain_Climbers",
 };
 /** Undefined means the cover photo of its type. An admin can remove an exercise, so the choice is checked. */
 export function photoOfWorkout(w: { _id: string; type: string; items: { exercise: string }[] }) {
-  if (w.type === "prenatal" || w.type === "postnatal") return undefined;
   const ids = w.items.map((i) => i.exercise).filter((id) => CLIPS.has(id));
   return ids.includes(FACE[w._id]) ? FACE[w._id] : (ids.find((id) => !WARM.has(id) && !CARDIO.has(id)) ?? ids[0]);
 }

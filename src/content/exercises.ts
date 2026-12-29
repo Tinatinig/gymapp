@@ -1,5 +1,6 @@
 import type { Exercise, Level } from "../lib/types.ts";
 import { withSpanish } from "./es.ts";
+import { mamaMoves } from "./mama-moves.ts";
 
 const x = (
   _id: string, photo: boolean, en: string, ka: string, level: Level,
@@ -284,4 +285,5 @@ export const exercises: Exercise[] = [
     ["დადექით სწორად და ყოველ საფეხურზე მთელი ტერფი დადგით.", "ქუსლს დააწექით და მეორე ფეხი შემდეგ საფეხურზე გადადგით.", "სახელურებს მხოლოდ თითის წვერებით, მსუბუქად შეეხეთ."],
     ["Hold the rails and step onto the stairs. If there is a safety cord, clip it to your clothes, and find the red stop button.", "Press start and choose level 2-3 of 20 to warm up and cool down. For the work parts use level 4-6; in faster intervals 6-8.", "During the rest, go down to level 1-2 and keep stepping slowly. The stairs are still moving, so do not stand still.", "Safety: do not hang on the rails; slow down instead. To finish, press stop, wait until the stairs stand still and climb down backwards holding the rails."],
     ["სახელურებს მოეჭიდეთ და საფეხურებზე ადით. თუ ტრენაჟორს უსაფრთხოების თოკი აქვს, ტანსაცმელზე დაიმაგრეთ და იპოვეთ გაჩერების წითელი ღილაკი.", "დააჭირეთ დაწყების ღილაკს. გასახურებლად და ბოლოს 20-დან მე-2 ან მე-3 დონე აირჩიეთ, ძირითად ნაწილში 4-6, სწრაფ ინტერვალებში კი 6-8.", "დასვენებისას 1-2 დონეზე გადადით და ნელა განაგრძეთ სვლა. საფეხურები კვლავ მოძრაობს, ამიტომ არ გაჩერდეთ.", "უსაფრთხოება: სახელურებზე არ ჩამოეკიდოთ, ჯობს შეანელოთ. დასრულებისას დააჭირეთ გაჩერების ღილაკს, დაელოდეთ სრულ გაჩერებას და ჩამოდით უკუსვლით, სახელურებზე მოჭიდებით."]),
+  ...mamaMoves,
 ];

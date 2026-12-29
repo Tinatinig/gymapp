@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { authClient, authError, useSession } from "@/lib/auth-client";
 import { dayName, formatDate, LANG_NAMES, type Key } from "@/lib/i18n";
 import { calories, GYM_DAYS, type Profile } from "@/lib/plan";
-import { adminDay, type Premium } from "@/lib/premium";
+import { adminDay, type Mama, type Premium } from "@/lib/premium";
 import { disablePush, enablePush, pushProblem, syncPush } from "@/lib/push-client";
 import type { ReminderSettings } from "@/lib/reminders";
 import { clearAll, update, useStore, type State } from "@/lib/store";
@@ -79,7 +79,9 @@ function Inner({ s }: { s: State }) {
   const p = s.profile, r = s.reminders;
   const save = (x: Partial<Profile>) => update((s) => (s.profile ? { profile: { ...s.profile, ...x }, ...(x.days && x.days !== s.profile.days && { reminders: { ...s.reminders, gym: { ...s.reminders.gym, days: GYM_DAYS[x.days] } } }) } : {}));
   const dial = (k: keyof typeof RANGES, label: Key, unit?: Key, step?: number) => p && <Dial label={t(label)} unit={unit && t(unit)} value={p[k]} min={RANGES[k][0]} max={RANGES[k][1]} step={step} onChange={(v) => save({ [k]: v })} />;
-  const active = [r.water.on, r.gym.on, r.period.on].filter(Boolean).length, kcal = p && calories(p), ends = (user as Premium | undefined)?.premiumUntil, until = ends && adminDay(new Date(ends));
+  const active = [r.water.on, r.gym.on, r.period.on].filter(Boolean).length, kcal = p && calories(p), ends = (user as Premium | undefined)?.premiumUntil, day = (at: Premium["premiumUntil"]) => (at ? adminDay(new Date(at)) : null);
+  // Mama Premium opens Premium too, so an old last day of Premium itself must not show.
+  const until = day(ends) && day(ends)! >= adminDay(new Date()) ? day(ends) : null, mamaUntil = day((user as Mama | undefined)?.mamaUntil);
   return (
     <div className="mx-auto grid max-w-2xl gap-9">
       <Head />
@@ -98,8 +100,9 @@ function Inner({ s }: { s: State }) {
           <SettingRow icon="account" title={t("body")} value={`${t("age")} ${p.age}, ${p.height} ${t("cm")}, ${p.weight} ${t("kg")}${p.maternity === "none" ? "" : `, ${t(`m_${p.maternity}`).toLowerCase()}`}`} stamp={[p.age, p.height, p.weight, p.maternity]} {...at("body")}>
             {dial("age", "age")}{dial("height", "height", "cm")}{dial("weight", "weight", "kg", 0.5)}
             {kcal && <p className="rounded-2xl bg-sage px-4 py-3 text-sm text-sage-ink">{t("dailyEstimate")}: {t("perDay", { n: kcal })}</p>}
-            <Choices label={t("maternity")} value={p.maternity} onChange={(maternity) => save({ maternity })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
+            <Choices label={t("maternity")} value={p.maternity} onChange={(maternity) => save({ maternity, motherDate: undefined })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
             {p.maternity !== "none" && <p role="note" className="rounded-2xl bg-blush/60 px-4 py-3 text-sm">{t("maternityWarn")}</p>}
+            {p.maternity !== "none" && <Link href={`/${lang}/mama`} className="btn-quiet justify-self-start">{t("mother")}<Icon name="forward" size={18} /></Link>}
           </SettingRow>
           <SettingRow icon="cycle" title={t("cycle")} value={p.maternity === "pregnant" ? t("m_pregnant") : `${p.cycleLength} ${t("daysUnit")}, ${t("periodLen").toLowerCase()} ${p.periodLength}`} stamp={[p.cycleLength, p.periodLength]} {...at("cycle")}>
             {p.maternity === "pregnant" ? <p className="text-muted">{t("pregnantPaused")}</p> : <>{dial("cycleLength", "cycleLen", "daysUnit")}{dial("periodLength", "periodLen", "daysUnit")}<Link href={`/${lang}/cycle`} className="btn-quiet justify-self-start">{t("sLogPeriod")}<Icon name="forward" size={18} /></Link></>}
@@ -116,6 +119,7 @@ function Inner({ s }: { s: State }) {
       </Group>
       <Group id="account-h" title={t("account")} open={!!row}>
         <SettingLink icon="star" title={t("premium")} href={`/${lang}/premium`} value={user?.premium ? (until ? t(user.trial ? "trUntil" : "aUntil", { date: `${formatDate(until, lang)} ${until.slice(0, 4)}` }) : t("sPremiumOn")) : t(!user || user.canTry ? "trFree" : user.asked ? "prAsked" : "sPremiumOff")} />
+        {(user?.mama || (p && p.maternity !== "none")) && <SettingLink icon="star" title={t("mmName")} href={`/${lang}/mama#plan`} value={user?.mama ? (mamaUntil ? t(user.mamaTrial ? "trUntil" : "aUntil", { date: `${formatDate(mamaUntil, lang)} ${mamaUntil.slice(0, 4)}` }) : t("sPremiumOn")) : t(!user || user.canTryMama ? "trFree" : user.mamaAsked ? "prAsked" : "sPremiumOff")} />}
         <SettingLink icon="mail" title={t("contact")} value={t("ctWrite")} href={`/${lang}/contact`} />
         {user && <SettingRow icon="account" title={t("name")} value={user.name} stamp={user.name} {...at("name")}><NameForm key={user.name} name={user.name} /></SettingRow>}
         {user && <SettingRow icon="lock" title={t("sSignIn")} value={unsaved ? t("syncFailed") : user.email} stamp={user.email} {...at("account")}><AccountActions /></SettingRow>}

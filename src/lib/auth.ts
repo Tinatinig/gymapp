@@ -5,7 +5,7 @@ import { customSession } from "better-auth/plugins";
 import { adminRole } from "./admin-access";
 import { db, personalCol, userStateCol } from "./db";
 import { messagesCol } from "./messages";
-import { canTry, isPremium, onTrial, type Premium } from "./premium";
+import { canTry, hasAny, isMama, onTrial, planOf, type Mama, type Premium } from "./premium";
 import { signupInfo } from "./signup";
 
 const https = (host?: string) => (host ? `https://${host}` : undefined);
@@ -27,7 +27,8 @@ async function create() {
     // Serverless instances do not share memory, so attempts are counted in the database.
     rateLimit: { storage: "database" },
     // Tells the browser whether to show the admin link and premium parts. The server checks both again.
-    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: adminRole(user as Parameters<typeof adminRole>[0], process.env.ADMIN_EMAIL), premium: isPremium(user as typeof user & Premium), asked: !!(user as Premium).premiumRequestedAt, canTry: canTry(user as Premium), trial: onTrial(user as Premium) }, session }))],
+    plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: adminRole(user as Parameters<typeof adminRole>[0], process.env.ADMIN_EMAIL), premium: hasAny(user as Premium & Mama), asked: !!(user as Premium).premiumRequestedAt, canTry: canTry(user as Premium), trial: onTrial(user as Premium),
+      mama: isMama(user as Mama), mamaAsked: !!(user as Mama).mamaRequestedAt, canTryMama: canTry(planOf(user as Mama, "mama")), mamaTrial: onTrial(planOf(user as Mama, "mama")) }, session }))],
     databaseHooks: { user: { create: { before: async (user, ctx) => ({ data: { ...user, ...signupInfo(ctx?.headers) } }) } } },
     user: {
       // For the admin page. Set by the server only, never by the browser.
@@ -42,6 +43,10 @@ async function create() {
         premiumUntil: { type: "date", required: false, input: false },
         premiumRequestedAt: { type: "date", required: false, input: false },
         trialSince: { type: "date", required: false, input: false },
+        mamaSince: { type: "date", required: false, input: false },
+        mamaUntil: { type: "date", required: false, input: false },
+        mamaRequestedAt: { type: "date", required: false, input: false },
+        mamaTrialSince: { type: "date", required: false, input: false },
       },
       deleteUser: {
         enabled: true,

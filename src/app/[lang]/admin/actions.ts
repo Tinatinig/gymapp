@@ -7,21 +7,21 @@ import { PAID } from "@/lib/challenges";
 import { isPhotoId, signed } from "@/lib/cloudinary";
 import { db, photosCol } from "@/lib/db";
 import { messagesCol } from "@/lib/messages";
-import { endOfDay, isPremium, onTrial, validUntil, type Premium } from "@/lib/premium";
+import { endOfDay, field, isPremium, onTrial, planOf, PLANS, validUntil, type Mama, type PlanKind, type Premium } from "@/lib/premium";
 
-/** `until` is the last day of Premium, or null for no end date. "free" ends Premium now. */
-export async function setPlan(id: string, to: "free" | { until: string | null }): Promise<boolean> {
+/** `until` is the last day of the plan, or null for no end date. "free" ends it now. */
+export async function setPlan(id: string, kind: PlanKind, to: "free" | { until: string | null }): Promise<boolean> {
   await requireAdmin();
   const until = to === "free" ? null : to?.until;
-  if (typeof id !== "string" || !ObjectId.isValid(id) || (until !== null && !validUntil(until))) return false;
-  const users = (await db()).collection<Premium & { _id: ObjectId }>("user"), _id = new ObjectId(id), now = new Date();
-  const user = await users.findOne({ _id }, { projection: { premiumSince: 1, premiumUntil: 1, trialSince: 1 } });
+  if (typeof id !== "string" || !ObjectId.isValid(id) || !PLANS.includes(kind) || (until !== null && !validUntil(until))) return false;
+  const users = (await db()).collection<Premium & Mama & { _id: ObjectId }>("user"), _id = new ObjectId(id), now = new Date();
+  const user = await users.findOne({ _id });
   if (!user) return false;
-  const active = isPremium(user, now);
+  const plan = planOf(user, kind), active = isPremium(plan, now), since = field(kind, "premiumSince"), end = field(kind, "premiumUntil"), asked = field(kind, "premiumRequestedAt");
   // Premium given during the free week starts now, so it no longer counts as the free week.
-  if (to !== "free") await users.updateOne({ _id }, { $set: { premiumUntil: until && endOfDay(until), ...((!active || onTrial(user, now)) && { premiumSince: now }) }, $unset: { premiumRequestedAt: "" } });
+  if (to !== "free") await users.updateOne({ _id }, { $set: { [end]: until && endOfDay(until), ...((!active || onTrial(plan, now)) && { [since]: now }) }, $unset: { [asked]: "" } });
   // The dates stay, so the list can show when Premium ended.
-  else await users.updateOne({ _id }, { ...(active && { $set: { premiumUntil: now } }), $unset: { premiumRequestedAt: "" } });
+  else await users.updateOne({ _id }, { ...(active && { $set: { [end]: now } }), $unset: { [asked]: "" } });
   refresh();
   return true;
 }

@@ -29,7 +29,7 @@ const GoogleLogo = () => (
 function home(lang: string) {
   let next = null;
   try { next = sessionStorage.getItem(NEXT_KEY); sessionStorage.removeItem(NEXT_KEY); } catch { /* private mode */ }
-  return next && /^(premium|challenges\/[a-z0-9-]+)$/.test(next) ? `/${lang}/${next}` : null;
+  return next && /^(premium|mama|challenges\/[a-z0-9-]+)$/.test(next) ? `/${lang}/${next}` : null;
 }
 
 export function AuthForm({ mode, google }: { mode: "in" | "up"; google: boolean }) {

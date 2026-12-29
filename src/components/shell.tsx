@@ -38,7 +38,7 @@ function Tabs() {
       {mark && <span aria-hidden="true" className="absolute top-0 left-0 -z-10 rounded-full bg-blush transition-[translate,width] duration-500 ease-[cubic-bezier(.3,1.25,.4,1)] motion-reduce:transition-none md:bg-rose" style={{ translate: `${mark.x}px ${mark.y}px`, width: mark.width, height: mark.height }} />}
       <ul className="flex justify-between px-1 md:gap-1 md:px-0">
         {TABS.map(([key, href]) => {
-          const on = href ? path.startsWith(href) || (key === "workouts" && /^\/(programs|plan|personal|challenges)/.test(path)) : path === "" || path === "/";
+          const on = href ? path.startsWith(href) || (key === "workouts" && /^\/(programs|plan|personal|challenges|mama)/.test(path)) : path === "" || path === "/";
           return (
             <li key={key} className="min-w-0 flex-1 md:flex-none">
               <Link prefetch href={`/${lang}${href}`} aria-current={on ? "page" : undefined}

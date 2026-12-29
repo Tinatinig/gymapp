@@ -69,7 +69,7 @@ function History({ s }: { s: State }) {
 }
 
 function Inner({ s, workouts }: { s: State; workouts: Workout[] }) {
-  const { t, lang, unlocked } = useApp();
+  const { t, lang, unlocked, locked } = useApp();
   const now = today();
   const base = s.profile ?? { cycleLength: 28, periodLength: 5 };
   const pregnant = s.profile?.maternity === "pregnant";
@@ -138,7 +138,7 @@ function Inner({ s, workouts }: { s: State; workouts: Workout[] }) {
         <History s={s} />
       </div>
       {info && <section className="mt-8" aria-labelledby="tips"><h2 id="tips" className="display mb-2 text-2xl">{t("phaseTips")}</h2>
-        {unlocked ? <><p className="mb-4 max-w-2xl text-muted">{t(`tip_${info.phase}`)}</p><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{(s.profile ? suitable(s.profile, workouts) : workouts).filter((w) => FOR_PHASE[info.phase].includes(w.type)).slice(0, 3).map((w) => <WorkoutCard key={w._id} {...{ w, lang, t }} />)}</div></> : <LockPanel t={t} lang={lang} />}
+        {unlocked ? <><p className="mb-4 max-w-2xl text-muted">{t(`tip_${info.phase}`)}</p><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{(s.profile ? suitable(s.profile, workouts) : workouts).filter((w) => !locked(w) && FOR_PHASE[info.phase].includes(w.type)).slice(0, 3).map((w) => <WorkoutCard key={w._id} {...{ w, lang, t }} />)}</div></> : <LockPanel t={t} lang={lang} />}
       </section>}
       <p className="mt-6 text-sm text-muted">{t("cycleDisclaimer")}</p>
       {!s.profile && <Link className="btn-quiet mt-6" href={`/${lang}/onboarding`}>{t("start")}</Link>}

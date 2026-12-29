@@ -11,6 +11,7 @@ import type { Workout } from "@/lib/types";
 import { ChallengeToday } from "./challenges";
 import { useApp } from "./context";
 import { CycleRing } from "./cycle-ring";
+import { MamaLink } from "./mama";
 import { Cover, WorkoutPhoto } from "./media";
 import { nextPeriodText, pickToday } from "./today";
 import { Choices, Icon } from "./ui";
@@ -33,7 +34,7 @@ function cycleOn(s: State, day: string, now: string) {
 
 /** One week to tap through, and everything about the day she picks: the workout, water, mood and cycle. */
 export function Day({ s, now, workouts }: { s: State; now: string; workouts: Workout[] }) {
-  const { t, lang, unlocked } = useApp();
+  const { t, lang, unlocked, locked } = useApp();
   // Until she picks a day it is today, also after midnight.
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? now, monday = addDays(day, -((weekday(day) + 6) % 7)), week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -41,7 +42,7 @@ export function Day({ s, now, workouts }: { s: State; now: string; workouts: Wor
   const logOn = (d: string) => s.logs.find((l) => l.date === d);
   /** Half for the workout, half for water. */
   const share = (d: string) => (+!!logOn(d) + Math.min(1, (s.water[d] ?? 0) / s.waterGoal)) / 2;
-  const log = logOn(day), plan = day >= now ? pickToday(s, workouts, day, unlocked, t, lang) : null;
+  const log = logOn(day), plan = day >= now ? pickToday(s, workouts, day, unlocked, locked, t, lang) : null;
   const info = cycleOn(s, day, now), note = info && noteFor(info), mood = s.checkIns[day]?.mood;
   const trained = s.logs.filter((l) => l.date >= monday && l.date <= now).length, goal = s.profile?.days ?? 3;
   const arrow = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-blush", row = "flex min-h-24 grow flex-wrap items-center gap-x-4 gap-y-3 py-4 sm:flex-nowrap";
@@ -81,7 +82,8 @@ export function Day({ s, now, workouts }: { s: State; now: string; workouts: Wor
         {day <= now && <WaterCard key={day} s={s} date={day} />}
       </div>
 
-      <section className="card mt-4 sm:p-7!" aria-label={t("cycle")}>
+      {s.profile && s.profile.maternity !== "none" && <div className="mt-4"><MamaLink s={s} now={now} /></div>}
+      {s.profile?.maternity !== "pregnant" && <section className="card mt-4 sm:p-7!" aria-label={t("cycle")}>
         {info && note ? <div className="grid grid-cols-1 items-center gap-x-8 gap-y-5 md:grid-cols-2">
           <div className="flex flex-wrap items-center gap-4 sm:gap-6"><CycleRing compact info={info} t={t} /><div className="min-w-0 flex-1 basis-36"><h3 className="display text-xl sm:text-2xl">{t(info.phase)}</h3><p className="mt-1 text-sm text-muted">{t("nextPeriod")}: {day === now ? nextPeriodText(info, t) : formatDate(info.next, lang)}</p><Link className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-rose" href={`/${lang}/cycle`}>{t("cycle")}<Icon name="forward" size={16} /></Link></div></div>
           <div className="grid gap-4"><p>{t(note === "late" ? "about_late" : `feel_${note}`)}</p>
@@ -90,9 +92,8 @@ export function Day({ s, now, workouts }: { s: State; now: string; workouts: Wor
             <h4 className="font-semibold">{t("snacksTitle")}</h4><p className="mt-1 text-sm text-muted">{t("snacksText")}</p>
             <ul className="mt-3 grid gap-x-8 gap-y-3 md:grid-cols-3">{periodSnacks(info.day, s.profile).map((id) => <li key={id}><span className="font-medium">{t(`sn_${id}`)}</span><span className="block text-sm text-muted">{t(`sw_${id}`)}</span></li>)}</ul>
           </div>}</div>
-          : s.profile?.maternity === "pregnant" ? <p className="text-muted">{t("pregnantPaused")}</p>
           : <div className="flex flex-wrap items-center justify-between gap-4"><div><h3 className="display text-xl">{t("addCycle")}</h3><p className="mt-1 text-muted">{t("addCycleText")}</p></div><Link className="btn-quiet" href={`/${lang}/cycle`}>{t("addCycle")}</Link></div>}
-      </section>
+      </section>}
     </section>
   );
 }

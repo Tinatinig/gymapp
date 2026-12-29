@@ -7,6 +7,22 @@ export type Premium = { premiumSince?: When; premiumUntil?: When; /** When she a
 export const PRICE = "$9.99";
 export const TRIAL_DAYS = 7;
 
+/** Two plans that are asked for, tried and paid apart. Mama also opens everything in Premium. */
+export const PLANS = ["premium", "mama"] as const;
+export type PlanKind = (typeof PLANS)[number];
+export const PRICES: Record<PlanKind, string> = { premium: PRICE, mama: "$11.99" };
+/** The same four dates for the pregnancy and after-birth plan. */
+export type Mama = { mamaSince?: When; mamaUntil?: When; mamaRequestedAt?: When; mamaTrialSince?: When };
+const FIELD = { premiumSince: "mamaSince", premiumUntil: "mamaUntil", premiumRequestedAt: "mamaRequestedAt", trialSince: "mamaTrialSince" } as const satisfies Record<keyof Premium, keyof Mama>;
+/** Where a plan keeps one of its dates on the account. */
+export const field = (kind: PlanKind, k: keyof Premium) => (kind === "mama" ? FIELD[k] : k);
+/** The dates of one plan, so every rule below works for both. */
+export const planOf = (u: (Premium & Mama) | null | undefined, kind: PlanKind): Premium =>
+  Object.fromEntries((Object.keys(FIELD) as (keyof Premium)[]).map((k) => [k, u?.[field(kind, k)]]));
+export const isMama = (u: (Premium & Mama) | null | undefined, now = new Date()) => isPremium(planOf(u, "mama"), now);
+/** Any plan that opens Premium. */
+export const hasAny = (u: (Premium & Mama) | null | undefined, now = new Date()) => isPremium(u, now) || isMama(u, now);
+
 export const isPremium = (u: Premium | null | undefined, now = new Date()) => !!u?.premiumSince && (!u.premiumUntil || new Date(u.premiumUntil) > now);
 
 /** The free week is for accounts that never had Premium. */

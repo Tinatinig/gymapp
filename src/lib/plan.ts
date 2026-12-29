@@ -1,3 +1,5 @@
+import { today } from "./dates.ts";
+import { motherWeek, stageType, suitsWeek } from "./mama.ts";
 import { partsOf } from "./parts.ts";
 import type { Level, Program, ProgramGoal, Workout, WorkoutType } from "./types.ts";
 
@@ -5,7 +7,7 @@ export type Goal = "lose" | "maintain" | "gain" | "flexibility";
 export type Profile = {
   goal: Goal; level: Level; days: number; equipment: string[];
   age: number; height: number; weight: number;
-  cycleLength: number; periodLength: number; maternity: "none" | "pregnant" | "postpartum";
+  cycleLength: number; periodLength: number; maternity: "none" | "pregnant" | "postpartum"; /** Her due date, or the day her baby was born. */ motherDate?: string;
   diet: "any" | "vegetarian" | "vegan"; allergies: string[];
 };
 
@@ -27,12 +29,12 @@ const GYM_ROTATION: typeof ROTATION = {
 const rank: Record<Level, number> = { beginner: 0, intermediate: 1, advanced: 2 };
 
 /** Workouts she can do: right stage, level and equipment. A mat is always assumed. */
-export function suitable(p: Profile, all: Workout[]) {
+export function suitable(p: Profile, all: Workout[], now = today()) {
   // A gym with machines also has a treadmill and a stairmaster.
   const gear = ["mat", "chair", ...p.equipment, ...(p.equipment.includes("machines") ? ["treadmill", "stairmaster"] : [])];
+  const week = motherWeek(p, now);
   return all.filter((w) => {
-    if (p.maternity === "pregnant") return w.type === "prenatal";
-    if (p.maternity === "postpartum") return w.type === "postnatal";
+    if (p.maternity !== "none") return w.type === stageType(p) && suitsWeek(w._id, week) && w.equipment.every((e) => gear.includes(e));
     return w.type !== "prenatal" && w.type !== "postnatal" && rank[w.level] <= rank[p.level] &&
       w.equipment.every((e) => gear.includes(e));
   });

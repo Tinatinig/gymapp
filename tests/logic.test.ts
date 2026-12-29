@@ -5,7 +5,8 @@ import { cycleHistory, cycleInfo, cycleLength, periods, phaseOf } from "../src/l
 import { isPhotoId, sign } from "../src/lib/cloudinary.ts";
 import { isPhotoFile } from "../src/lib/photo-file.ts";
 import { adminRole } from "../src/lib/admin-access.ts";
-import { addMonths, canTry, endOfDay, isPremium, onTrial, planInfo, startTrial, validUntil } from "../src/lib/premium.ts";
+import { isMother, motherWeek, STAGES, stageOf } from "../src/lib/mama.ts";
+import { addMonths, canTry, endOfDay, field, hasAny, isMama, isPremium, onTrial, planInfo, planOf, startTrial, validUntil } from "../src/lib/premium.ts";
 import { themeScript } from "../src/lib/theme.ts";
 import { deviceOf, signupInfo } from "../src/lib/signup.ts";
 import { addDays, isDate, localParts } from "../src/lib/dates.ts";
@@ -187,10 +188,11 @@ import { ALLERGENS, DIETS } from "../src/lib/types.ts";
 test("every starter item has Spanish text that matches the English", () => {
   const all = [...exercises, ...workouts, ...programs, ...recipes, ...mealPlans];
   assert.equal(new Set(all.map((d) => d._id)).size, all.length);
-  assert.deepEqual(Object.keys(es).sort(), all.map((d) => d._id).sort());
+  assert.deepEqual(Object.keys(es).filter((id) => !all.some((d) => d._id === id)), []);
   for (const d of all) for (const [k, v] of Object.entries(d)) if (v && typeof v === "object" && "en" in v) {
-    const own = (es[d._id] as Record<string, string | string[]>)[k];
-    assert.ok(own?.length, `${d._id} ${k}`);
+    const own = (v as { es?: string | string[] }).es;
+    // Without a translation withSpanish falls back to the English text itself.
+    assert.ok(own?.length && (es[d._id] || own !== v.en), `${d._id} ${k}`);
     if (Array.isArray(v.en)) assert.equal(own.length, v.en.length, `${d._id} ${k}`);
   }
 });
@@ -272,7 +274,7 @@ test("every woman gets an open program for her goal that she can do from start t
       const p = { ...profile, goal, level, maternity, equipment }, [best] = programsFor(p, programs, workouts, false), can = suitable(p, workouts).map((w) => w._id);
       assert.ok(best && !best.premium && best.goal === programGoal(p) && best.week.every((id) => can.includes(id)), JSON.stringify([goal, level, maternity, equipment]));
     }
-  for (const p of programs) assert.equal(p.goal === "mother", p.week.some((id) => /natal/.test(id)), p._id);
+  for (const p of programs) assert.equal(p.goal === "mother", p.week.some((id) => isMother(workouts.find((w) => w._id === id)!)), p._id);
   assert.deepEqual(PROGRAM_GOALS.filter((g) => !programs.some((p) => p.goal === g && !p.premium)), []);
 });
 test("losing weight is never suggested to minors, around pregnancy or below a healthy weight", () => {
@@ -413,4 +415,32 @@ test("only real photo files are accepted, whatever their name says", () => {
   const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
   for (const ok of ["\xff\xd8\xff\xe0", "\x89PNG\r\n\x1a\n", "RIFF\0\0\0\0WEBPVP8 ", "\0\0\0\x18ftypheic", "\0\0\0\x18ftypavif"]) assert.ok(isPhotoFile(bytes(ok)), ok);
   for (const no of ["", "<script>alert(1)</script>", "<svg onload=alert(1)>", "<?xml version='1.0'?><svg/>", "#!/bin/sh", "%PDF-1.7", "GIF89a", "RIFF\0\0\0\0WAVE", "\0\0\0\x18ftypisom", "\x7fELF"]) assert.ok(!isPhotoFile(bytes(no)), no);
+});
+
+test("Mama Premium opens Premium, but Premium does not open Mama, and each has its own free week", () => {
+  const now = new Date("2026-12-29T10:00:00Z"), week = startTrial(now);
+  const mama = Object.fromEntries(Object.entries(week).map(([k, v]) => [field("mama", k as keyof typeof week), v]));
+  assert.deepEqual([hasAny(mama, now), isMama(mama, now), isPremium(mama, now)], [true, true, false]);
+  assert.deepEqual([hasAny(week, now), isMama(week, now)], [true, false]);
+  assert.ok(canTry(mama) && !canTry(planOf(mama, "mama")) && canTry(planOf(week, "mama")) && onTrial(planOf(mama, "mama"), now));
+});
+
+test("the week and stage follow the due date or the birth date", () => {
+  const now = "2026-12-29", at = (maternity: "pregnant" | "postpartum", motherDate?: string) => { const p = { maternity, motherDate }; return [motherWeek(p, now), stageOf(p, now)?.id]; };
+  assert.deepEqual([at("pregnant", "2026-12-29"), at("pregnant", "2027-03-23"), at("pregnant", "2027-06-30"), at("pregnant", "2027-10-05")], [[40, "birth"], [28, "t3"], [13, "t1"], [0, "t1"]]);
+  assert.deepEqual([at("pregnant", "2026-10-01"), at("pregnant", "2028-01-01"), at("pregnant")], [[null, undefined], [null, undefined], [null, undefined]]);
+  assert.deepEqual([at("postpartum", "2026-12-29"), at("postpartum", "2026-11-17"), at("postpartum", "2026-10-06")], [[0, "p1"], [6, "p2"], [12, "p3"]]);
+  assert.deepEqual(STAGES.filter((s) => !programs.some((p) => p._id === s.program)), []);
+});
+
+test("after birth nothing harder comes before its week, and without a date only the gentle sessions do", () => {
+  const ids = (motherDate?: string, maternity: "pregnant" | "postpartum" = "postpartum") => suitable({ ...profile, maternity, motherDate, equipment: ["dumbbells"] }, workouts, "2026-12-29").map((w) => w._id);
+  for (const early of [undefined, "2026-12-20"]) assert.ok(!ids(early).some((id) => /rebuild|strong/.test(id)) && ids(early).includes("postnatal-reconnect"));
+  assert.ok(ids("2026-11-10").includes("mama-rebuild-core") && !ids("2026-11-10").includes("mama-strong-lower") && ids("2026-09-01").includes("mama-strong-lower"));
+  assert.ok(ids(undefined, "pregnant").includes("prenatal-gentle") && !ids(undefined, "pregnant").includes("mama-birth-moves"));
+});
+
+test("pregnancy workouts use only the exercises made for it, and no paid workout is in a free program", () => {
+  for (const w of workouts) if (w.type === "prenatal") assert.ok(w.items.every((i) => i.exercise.startsWith("Mama_")), w._id);
+  for (const p of programs) if (p.goal === "mother") assert.equal(p.week.some((id) => workouts.find((w) => w._id === id)!.premium), p.premium, p._id);
 });

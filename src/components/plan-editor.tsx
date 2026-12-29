@@ -3,7 +3,7 @@ import { useState } from "react";
 import { setChallenge, setPlan } from "@/app/[lang]/admin/actions";
 import { findChallenge } from "@/lib/challenges";
 import { formatDate } from "@/lib/i18n";
-import { addMonths, adminDay, type PlanInfo } from "@/lib/premium";
+import { addMonths, adminDay, type PlanInfo, type PlanKind, PRICES } from "@/lib/premium";
 import { useApp } from "./context";
 import { Sheet } from "./sheet";
 
@@ -11,47 +11,50 @@ type Owned = { id: string; open?: string; asked?: string }[];
 const useDate = () => { const { lang } = useApp(); return (iso: string) => `${formatDate(iso, lang)} ${iso.slice(0, 4)}`; };
 
 /** The plan in two short lines. What waits for an answer stands out. */
-export function PlanSummary({ plan, challenges }: { plan: PlanInfo; challenges: Owned }) {
+export function PlanSummary({ plan, mama, challenges }: { plan: PlanInfo; mama: PlanInfo; challenges: Owned }) {
   const { t, lang } = useApp(), date = useDate(), open = challenges.filter((c) => c.open).length;
+  const mamaText = mama.active ? [t("aTrial"), mama.until ? t("aUntil", { date: date(mama.until) }) : t("aNoEnd")] : mama.since ? [t("aEnded", { date: date(mama.until!) })] : [];
   return <>
     <span className="flex flex-wrap items-center gap-x-2">{plan.active ? <span className="inline-block rounded-full bg-rose px-2.5 py-0.5 text-xs font-semibold text-on">{t(plan.trial ? "aTrial" : "premium")}</span> : t("aFree")}
       {plan.left !== undefined && <span className={plan.left <= 7 ? "font-semibold text-rose-deep" : ""}>{t("aLeft", { n: plan.left })}</span>}</span>
     <span className="block text-sm text-muted">{[plan.since && (plan.active ? (plan.until ? t("aUntil", { date: date(plan.until) }) : t("aNoEnd")) : t("aEnded", { date: date(plan.until!) })), open > 0 && t("aPaid", { n: open })].filter(Boolean).join(". ")}</span>
     {plan.asked && <span className="block text-sm font-semibold text-rose-deep">{t("aAskedOn", { date: date(plan.asked) })}</span>}
+    {mamaText.length > 0 && <span className={`block text-sm ${mama.active ? "font-semibold" : "text-muted"}`}>{t("mmName")}: {(mama.active && !mama.trial ? mamaText.slice(1) : mamaText).join(". ")}</span>}
+    {mama.asked && <span className="block text-sm font-semibold text-rose-deep">{t("mmName")}: {t("aAskedShort", { date: date(mama.asked) })}</span>}
     {challenges.map((c) => c.asked && !c.open && <span key={c.id} className="block text-sm font-semibold text-rose-deep">{findChallenge(c.id)?.title[lang]}: {t("aAskedShort", { date: date(c.asked) })}</span>)}
   </>;
 }
 
-export function PlanEditor({ id, name, plan, challenges }: { id: string; name: string; plan: PlanInfo; challenges: Owned }) {
+export function PlanEditor({ id, name, plan, mama, challenges }: { id: string; name: string; plan: PlanInfo; mama: PlanInfo; challenges: Owned }) {
   const { t } = useApp(), date = useDate();
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" aria-haspopup="dialog" aria-label={`${t("aChange")}: ${name}`} onClick={() => setOpen(true)} className="btn-quiet px-3.5! text-sm whitespace-nowrap">{t("aChange")}</button>
-    {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><Editor {...{ id, name, plan, date }} onDone={() => setOpen(false)} /><ChallengeRights {...{ id, challenges, date }} /></Sheet>}
+    {open && <Sheet labelledBy="plan-h" onClose={() => setOpen(false)}><h2 id="plan-h" className="display px-5 pt-6 pr-16 text-2xl wrap-anywhere">{name}</h2>{(["premium", "mama"] as const).map((kind) => <Editor key={kind} {...{ id, name, kind, date }} plan={kind === "mama" ? mama : plan} onDone={() => setOpen(false)} />)}<ChallengeRights {...{ id, challenges, date }} /></Sheet>}
   </>;
 }
 
-function Editor({ id, name, plan, date, onDone }: { id: string; name: string; plan: PlanInfo; date: (iso: string) => string; onDone: () => void }) {
+function Editor({ id, name, kind, plan, date, onDone }: { id: string; name: string; kind: PlanKind; plan: PlanInfo; date: (iso: string) => string; onDone: () => void }) {
   const { t } = useApp();
   const now = adminDay(new Date()), from = (plan.active && plan.until) || now;
   // null: no end date.
   const [until, setUntil] = useState<string | null>(plan.active && !plan.trial ? plan.until ?? null : addMonths(from, 1));
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
-  async function send(to: Parameters<typeof setPlan>[1]) {
+  async function send(to: Parameters<typeof setPlan>[2]) {
     setBusy(true); setFailed(false);
-    const ok = await setPlan(id, to).catch((e) => { console.error(e); return false; });
+    const ok = await setPlan(id, kind, to).catch((e) => { console.error(e); return false; });
     setBusy(false);
     if (ok) onDone(); else setFailed(true);
   }
   const chip = "btn-quiet aria-pressed:bg-rose! aria-pressed:text-on!";
-  const facts = [[t("aPlan"), t(plan.trial ? "aTrial" : plan.active ? "premium" : "aFree")], ...(plan.since ? [[t("aStart"), date(plan.since)], [t(plan.active ? "aEnd" : "aEndedOn"), plan.until ? date(plan.until) : t("aNoEnd")]] : [])];
+  const facts = [[t("aPlan"), t(plan.trial ? "aTrial" : plan.active ? "aActive" : "aClosed")], ...(plan.since ? [[t("aStart"), date(plan.since)], [t(plan.active ? "aEnd" : "aEndedOn"), plan.until ? date(plan.until) : t("aNoEnd")]] : [])];
   return (
-    <form className="grid gap-5 px-5 py-6" onSubmit={(e) => { e.preventDefault(); send({ until }); }}>
-      <h2 id="plan-h" className="display pr-14 text-2xl wrap-anywhere">{name}</h2>
+    <form aria-labelledby={`${kind}-h`} className="grid gap-5 px-5 py-6 not-first-of-type:border-t not-first-of-type:border-line" onSubmit={(e) => { e.preventDefault(); send({ until }); }}>
+      <h3 id={`${kind}-h`} className="font-semibold">{t(kind === "mama" ? "mmName" : "premium")}, {PRICES[kind]} {t("prMonth")}</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
-      <div className="border-t border-line pt-5">
-        <label className="label" htmlFor="plan-until">{t("aLastDay")}</label>
-        <input id="plan-until" className="input" type="date" min={now} max="2099-12-31" required={until !== null} value={until ?? ""} onChange={(e) => setUntil(e.target.value)} />
+      <div>
+        <label className="label" htmlFor={`${kind}-until`}>{t("aLastDay")}</label>
+        <input id={`${kind}-until`} className="input" type="date" min={now} max="2099-12-31" required={until !== null} value={until ?? ""} onChange={(e) => setUntil(e.target.value)} />
         <div className="mt-3 flex flex-wrap gap-2">
           {([[1, "aMonth"], [3, "aMonths3"], [12, "aYear"]] as const).map(([n, k]) => <button key={n} type="button" aria-pressed={until === addMonths(from, n)} className={chip} onClick={() => setUntil(addMonths(from, n))}>{t(k)}</button>)}
           <button type="button" aria-pressed={until === null} className={chip} onClick={() => setUntil(null)}>{t("aNoEnd")}</button>
@@ -59,8 +62,8 @@ function Editor({ id, name, plan, date, onDone }: { id: string; name: string; pl
       </div>
       <p role="alert" className={failed ? "text-sm font-semibold text-rose-deep" : "hidden"}>{failed && t("aPlanFailed")}</p>
       <div className="flex flex-wrap gap-3">
-        <button className="btn" disabled={busy}>{t(plan.active && !plan.trial ? "save" : "aGive")}</button>
-        {plan.active && <button type="button" className="btn-quiet" disabled={busy} onClick={() => { if (confirm(t("aToFreeSure", { name }))) send("free"); }}>{t("aToFree")}</button>}
+        <button className="btn" disabled={busy}>{t(plan.active && !plan.trial ? "save" : kind === "mama" ? "mmGive" : "aGive")}</button>
+        {plan.active && <button type="button" className="btn-quiet" disabled={busy} onClick={() => { if (confirm(t(kind === "mama" ? "mmEndSure" : "aToFreeSure", { name }))) send("free"); }}>{t(kind === "mama" ? "mmEnd" : "aToFree")}</button>}
         {!plan.active && plan.asked && <button type="button" className="btn-quiet" disabled={busy} onClick={() => send("free")}>{t("aDecline")}</button>}
       </div>
     </form>

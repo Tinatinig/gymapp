@@ -1,4 +1,4 @@
-"""Makes char.blend: the faceless clothed mannequin with one map per muscle. See README.md."""
+"""Makes char.blend: the faceless clothed mannequin with one map per muscle. With "-- --mama": char_mama.blend, the same woman pregnant. See README.md."""
 import bpy,bmesh,numpy as np,math,os,sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -13,6 +13,10 @@ b=HS.create_human(macro_detail_dict=m)
 for t,w in dict([("buttocks-volume-incr",.55),("stomach-tone-incr",.9),("torso-muscle-dorsi-incr",.45),("torso-muscle-pectoral-incr",.3),("measure-waist-circ-decr",.35),("measure-shoulder-dist-decr",.5)]+[(f"{s}-{x}",w) for s in "lr" for x,w in [("upperleg-muscle-incr",.6),("lowerleg-muscle-incr",.5),("upperarm-muscle-incr",.45),("upperarm-shoulder-muscle-incr",.35)]]).items():
     TS.load_target(b,TS.target_full_path(t),weight=w)
 r=HS.add_builtin_rig(b,"default")
+MAMA="--mama" in sys.argv
+if MAMA: # after the rig, so that the skeleton stays the same and poses transfer
+    for t in("stomach-tone-incr","measure-waist-circ-decr"): b.data.shape_keys.key_blocks[t].value=0
+    TS.load_target(b,TS.target_full_path("stomach-pregnant-incr"),weight=.5)
 C=bpy.context; D=bpy.data
 body=D.objects["Human"]; rig=D.objects["Human.rig"]
 def sel(o):
@@ -94,6 +98,13 @@ for _ in range(2): # even smoothing by distance: the mesh is far denser at the t
         w=ar[near]*np.exp(-((co[near]-co[i])**2).sum(1)/(2*.021**2)); new[i]+=bust[i]*((w@co[near])/w.sum()-co[i])
     co=new
 co=lap(co,ss(1.38,1.42,co[:,2])*.5*ss(1.475,1.46,co[:,2]),6)
+if MAMA: # the MPFB belly is low and narrow: round it out to an ellipsoid, and keep the thighs from pulling it
+    c=np.array((0,-.085,1.05)); rr=np.array((.138,.178,.150)); q=(co-c)/rr; g=1/np.maximum(np.linalg.norm(q,axis=1),1e-6)
+    out=.05*np.logaddexp(0,(g-1)/.05)*ss(.045,-.05,co[:,1])*(1-ss(.1,.5,arm))*ss(1.25,1.15,co[:,2])*ss(.84,.92,co[:,2])
+    new=co+(co-c)*out[:,None]; belly=ss(.004,.03,np.linalg.norm(new-co,axis=1)); co=lap(new,belly*.8,20)
+    leg={gi[k] for k in gi if k.startswith("upperleg")}; sp5=body.vertex_groups["spine05"]
+    for i in np.where(belly>0)[0]:
+        for g in[g for g in me.vertices[i].groups if g.group in leg]: w=g.weight*belly[i]; g.weight-=w; sp5.add([int(i)],w,'ADD')
 # --- muscles: polylines near the skin, radius, limb
 M={
 "glute_max":([(.035,.075,.965),(.085,.085,.885),(.135,.05,.825)],.084,0),
@@ -117,6 +128,9 @@ M={
 "triceps":([(.25,.03,1.215),(.325,.02,1.13)],.042,1),
 "forearms":([(.35,-.05,1.09),(.415,-.13,1.03)],.060,1),
 "neck":([(.035,-.045,1.46),(.03,-.03,1.40)],.038,0)}
+BELLY=("abs","obliques","hip_flexors")
+if MAMA: # more points, so that the lines follow the curve of the belly
+    M["abs"]=([(.042,0,q) for q in np.linspace(1.17,.91,9)],.054,0); M["obliques"]=([(.108,0,q) for q in np.linspace(1.12,.97,6)],.052,0)
 me.vertices.foreach_set("co",co.ravel()); me.update()
 no=np.array([v.normal for v in me.vertices]); bvh=BVHTree.FromPolygons([Vector(c) for c in co],[p.vertices[:] for p in me.polygons])
 mc=co.copy(); mc[:,0]=np.abs(mc[:,0]); mn=no.copy(); mn[:,0]*=np.sign(co[:,0]+1e-9)
@@ -126,7 +140,7 @@ def attr(name,a):
 for k,(pts,r,limb) in M.items():
     P=[]; N=[]
     for p in pts:
-        h=bvh.find_nearest(Vector(p)); P.append(np.array(h[0])); N.append(np.array(h[1]))
+        h=bvh.ray_cast(Vector((p[0],-1,p[2])),Vector((0,1,0))) if MAMA and k in BELLY else bvh.find_nearest(Vector(p)); P.append(np.array(h[0])); N.append(np.array(h[1]))
     d=np.full(n,9.)
     for a,b in zip(P,P[1:]):
         ab=b-a; t=np.clip(((mc-a)@ab)/(ab@ab),0,1); d=np.minimum(d,np.linalg.norm(mc-(a+t[:,None]*ab),axis=1))
@@ -135,13 +149,13 @@ for k,(pts,r,limb) in M.items():
     m=(1-ss(.60*r,1.0*r,d))*lim*face*(1-hand)
     axis=P[-1]-P[0]; axis/=np.linalg.norm(axis); per=np.cross(axis,np.mean(N,0)); per/=np.linalg.norm(per)
     attr("m_"+k,m); attr("f_"+k,(mc-P[0])@per)
-    amp=.0035 if k in("neck","hip_flexors","glute_max","chest") else .0085
+    amp=.0035 if k in("neck","hip_flexors","glute_max","chest") else 0 if MAMA and k in BELLY else .0085
     bulge=np.maximum(bulge,amp*(1-ss(0,1.0*r,d))*lim*face)
-    if k=="abs": # six-pack grooves
+    if k=="abs" and not MAMA: # six-pack grooves
         zz=mc[:,2]; g=sum(np.exp(-((zz-q)/.007)**2) for q in(1.135,1.075,1.015)); bulge-=.004*g*m
     print(k,"verts",int((m>.5).sum()))
 bulge*=1-.8*ss(0,.02,top)
-line=np.exp(-(ax/.007)**2)*((y<-.03)&(z>.93)&(z<1.16)|(y>.0)&(z>1.0)&(z<1.33))
+line=np.exp(-(ax/.007)**2)*((y<-.03)&(not MAMA)&(z>.93)&(z<1.16)|(y>.0)&(z>1.0)&(z<1.33))
 co=co+no*(bulge-.004*line+.0035*ss(-.002,.004,shorts)+.0035*ss(-.002,.004,top))[:,None]
 co=lap(co,np.full(n,.35),2)
 me.vertices.foreach_set("co",co.ravel()); me.update()
@@ -211,4 +225,4 @@ hm=mat("HairM","2a1a22",.45); N=skin.node_tree.nodes; L=skin.node_tree.links; L.
 sm=mat("ShoeM","f7f1ea",.5); setm(shoe,sm); N=sm.node_tree.nodes; L=sm.node_tree.links
 t=shoe.data.attributes.new("sz",'FLOAT','POINT'); t.data.foreach_set("value",np.array([v.co.z-zmin for v in shoe.data.vertices],np.float32))
 hz=at("sz"); L.new(mix(ma('GREATER_THAN',hz,.021),rgb("fbf7f2"),mix(ma('GREATER_THAN',hz,.029),rgb(TR),mix(ma('GREATER_THAN',hz,.092),rgb("3a2a3d"),rgb(TR)))),N["Principled BSDF"].inputs["Base Color"])
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),"char.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),"char_mama.blend" if MAMA else "char.blend"))

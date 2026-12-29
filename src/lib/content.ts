@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import { withSpanish } from "@/content/es";
 import { programs as starters } from "@/content/workouts";
 import { getViewer } from "./admin";
+import { isMother } from "./mama";
 import { col } from "./db";
 import { FOOD, photoOf } from "./media";
 
@@ -27,9 +28,13 @@ async function one<K extends CollectionName>(name: K, id: string) {
 /** Opens Premium for everyone, without an account. */
 export const openToAll = () => process.env.PREMIUM_UNLOCKED === "true";
 export const hasPremium = async () => openToAll() || !!(await getViewer())?.premium;
-export const isLocked = async (x: { premium: boolean }) => x.premium && !(await hasPremium());
+export const hasMama = async () => openToAll() || !!(await getViewer())?.mama;
+/** Pregnancy and after-birth content opens with Mama Premium, everything else with either plan. */
+export const isLocked = async (x: { premium: boolean; type?: string }) => x.premium && !(await (isMother(x) ? hasMama() : hasPremium()));
 
-export const listWorkouts = (): Promise<Workout[]> => all("workouts");
+/** Paid workouts come without their sets and times: this list reaches every browser. */
+export const listWorkouts = async (): Promise<Workout[]> =>
+  (await all("workouts")).map((w) => (w.premium && !openToAll() ? { ...w, items: w.items.map(({ exercise }) => ({ exercise, sets: 0, reps: 0, secs: 0, rest: 0 })) } : w));
 
 export async function getWorkout(id: string) {
   const workout = await one("workouts", id);

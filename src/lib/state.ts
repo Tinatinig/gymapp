@@ -54,6 +54,7 @@ export function parseProfile(v: unknown): Profile | null {
   return {
     goal: p.goal, level: p.level, days: p.days, age: p.age, height: p.height, weight: p.weight, cycleLength: p.cycleLength,
     periodLength: p.periodLength, maternity: p.maternity, diet: p.diet, equipment: list(p.equipment, EQUIPMENT), allergies: list(p.allergies, ALLERGENS),
+    ...(p.maternity !== "none" && isDate(p.motherDate) && { motherDate: p.motherDate }),
   } as Profile;
 }
 

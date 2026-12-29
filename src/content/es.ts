@@ -121,8 +121,6 @@ export const es: Record<string, Spanish> = {
   "home-glutes": text("Glúteos en casa", "Sin equipo, solo una esterilla."),
   "home-core": text("Abdomen en casa", "Una sesión compacta para tus abdominales."),
   "home-full-body": text("Cuerpo completo en casa", "Fuerza y pulsaciones solo con tu peso corporal."),
-  "prenatal-gentle": text("Movimiento suave en el embarazo", "Movimientos de pie y a cuatro patas a un ritmo fácil."),
-  "postnatal-reconnect": text("Reconecta después del parto", "Movimientos pequeños para volver a sentir el abdomen."),
   "gym-first-day": text("Primer día en el gimnasio", "Camina para calentar, aprende cinco máquinas con poco peso y termina cuesta arriba."),
   "gym-second-day": text("Segundo día en el gimnasio", "Calienta en la escaladora, trabaja glúteos, espalda, hombros y abdomen, y termina caminando a buen ritmo."),
   "burn-legs-uphill": text("Piernas y cuesta arriba", "Primero piernas y glúteos; después, doce minutos de cuestas en la cinta."),
@@ -154,8 +152,6 @@ export const es: Record<string, Spanish> = {
   "shape-core-4-weeks": text("Abdomen y espalda fuertes", "Sesiones cortas para abdomen y espalda, tres veces por semana."),
   "healthy-mix-6-weeks": text("Seis semanas equilibradas", "Yoga, fuerza, pilates y cardio suave, una sesión de cada uno por semana."),
   "flexible-start-4-weeks": text("Empieza a estirar", "Tres sesiones por semana de unos diez minutos para caderas, espalda y hombros."),
-  "prenatal-4-weeks": text("Embarazo suave", "La misma sesión tranquila dos veces por semana. Consulta antes con tu médico o matrona."),
-  "postnatal-4-weeks": text("Volver a moverte tras el parto", "Una sesión corta tres veces por semana, cuando tu médico te dé permiso."),
   // Recipes
   "shakshuka": dish("Shakshuka con pan", ["2 huevos", "200 g de tomate troceado", "1 pimiento rojo pequeño", "1 cdta. de aceite de oliva", "1 rebanada de pan integral"], ["Pocha el pimiento en el aceite, añade el tomate y cocina 8 minutos.", "Casca los huevos encima, tapa y cocina hasta que cuajen. Sirve con el pan."]),
   "sulguni-omelette": dish("Tortilla de espinacas y queso sulguni", ["2 huevos", "30 g de queso sulguni o mozzarella", "60 g de espinacas", "1 cdta. de aceite", "1 rebanada de pan de centeno"], ["Saltea las espinacas en el aceite y vierte los huevos batidos.", "Añade el queso rallado, dobla y cocina hasta que cuaje. Sirve con el pan."]),

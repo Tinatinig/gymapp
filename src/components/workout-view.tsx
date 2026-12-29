@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { unlockSound } from "@/lib/beep";
 import { usePlayerPrefs } from "@/lib/player-prefs";
+import { isMother } from "@/lib/mama";
 import { partsOf } from "@/lib/parts";
 import { minutesOf, stepsOf } from "@/lib/session";
 import type { Exercise, Workout } from "@/lib/types";
@@ -28,8 +29,8 @@ export function WorkoutView({ workout: w, exercises, back, backLabel, play, lock
         {[...(locked ? [[t("length"), `${w.minutes} ${t("min")}`]] : []), [t("level"), t(w.level)], [t("equipment"), w.equipment.length ? list(w.equipment, t) : t("noEquipment")], [t("focus"), list(w.muscles, t)]].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
       </dl>
       {children}
-      {(w.type === "prenatal" || w.type === "postnatal") && <div className="mb-5"><Notice>{t("maternityWarn")}</Notice></div>}
-      {locked ? <LockPanel t={t} lang={lang} /> : <>
+      {isMother(w) && <div className="mb-5"><Notice>{t("maternityWarn")}</Notice></div>}
+      {locked ? <LockPanel t={t} lang={lang} mama={isMother(w)} /> : <>
         <div role="group" aria-label={t("length")} className="grid grid-cols-2 gap-1 rounded-full bg-line/60 p-1 dark:bg-card">
           {[false, true].map((short) => <button key={String(short)} aria-pressed={prefs.short === short} onClick={() => setPrefs({ short })} className="min-h-12 rounded-full px-3 text-sm leading-tight font-semibold text-muted aria-pressed:bg-card dark:aria-pressed:bg-blush aria-pressed:text-ink aria-pressed:shadow-[0_2px_8px_rgb(61_15_82/.12)]">{t(short ? "shortSession" : "fullSession")}, {minutes(short)} {t("min")}</button>)}
         </div>

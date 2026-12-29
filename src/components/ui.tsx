@@ -54,11 +54,11 @@ export const Skeleton = ({ label }: { label: string }) => (
   </div>
 );
 
-export const LockPanel = ({ t, lang }: { t: T; lang: Lang }) => (
+export const LockPanel = ({ t, lang, mama }: { t: T; lang: Lang; /** For pregnancy and after-birth content. */ mama?: boolean }) => (
   <div className="card flex flex-wrap items-center gap-4 bg-sand!">
     <span className="grid size-11 place-items-center rounded-full bg-card"><Icon name="lock" /></span>
-    <div className="min-w-48 flex-1"><p className="font-semibold">{t("locked")}</p><p className="text-sm text-muted">{t("lockedText")}</p></div>
-    <Link href={`/${lang}/premium`} className="btn-quiet">{t("learnMore")}</Link>
+    <div className="min-w-48 flex-1"><p className="font-semibold">{t(mama ? "mmLocked" : "locked")}</p><p className="text-sm text-muted">{t(mama ? "mmLockedText" : "lockedText")}</p></div>
+    <Link href={`/${lang}/${mama ? "mama#plan" : "premium"}`} className="btn-quiet">{t("learnMore")}</Link>
   </div>
 );
 

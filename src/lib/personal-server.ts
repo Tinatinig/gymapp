@@ -9,7 +9,7 @@ import { makeMeals, makeWorkout, suggest, swapFor, swapOptions, weekAreas } from
 import { DAILY_LIMIT, FULL_LIMIT, SWAP_LIMIT, type FullPlan, type FullRequest, type PersonalCard, type PersonalError, type PersonalPlan, type PersonalRequest, type SwapOption, type SwapRequest } from "./personal-types";
 import { photoOfWorkout } from "./media";
 import { GYM_DAYS } from "./plan";
-import { startTrial, type Premium } from "./premium";
+import { field, startTrial, type Mama, type PlanKind, type Premium } from "./premium";
 import { MEALS, type CollectionName, type Exercise, type L, type Workout } from "./types";
 
 type Result = { id: string } | { error: PersonalError };
@@ -84,15 +84,18 @@ export async function getFull(userId: string, open: boolean): Promise<FullPlan |
   };
 }
 
-/** Opens Premium for the free week. The filter makes a second try, or two at once, change nothing. */
-export async function tryPremium(userId: string) {
-  const { modifiedCount } = await (await db()).collection<Premium & { _id: ObjectId }>("user").updateOne({ _id: new ObjectId(userId), premiumSince: null, trialSince: null }, { $set: startTrial(), $unset: { premiumRequestedAt: "" } });
+const users = async () => (await db()).collection<Premium & Mama & { _id: ObjectId }>("user");
+/** Opens a plan for its free week. The filter makes a second try, or two at once, change nothing. */
+export async function tryPlan(userId: string, kind: PlanKind) {
+  const dates = Object.entries(startTrial()).map(([k, v]) => [field(kind, k as keyof Premium), v]);
+  const { modifiedCount } = await (await users()).updateOne({ _id: new ObjectId(userId), [field(kind, "premiumSince")]: null, [field(kind, "trialSince")]: null }, { $set: Object.fromEntries(dates), $unset: { [field(kind, "premiumRequestedAt")]: "" } });
   return modifiedCount > 0;
 }
 
 /** Asking again keeps the first date. */
-export async function askPremium(userId: string) {
-  await (await db()).collection<Premium & { _id: ObjectId }>("user").updateOne({ _id: new ObjectId(userId), premiumRequestedAt: null }, { $set: { premiumRequestedAt: new Date() } });
+export async function askPlan(userId: string, kind: PlanKind) {
+  const asked = field(kind, "premiumRequestedAt");
+  await (await users()).updateOne({ _id: new ObjectId(userId), [asked]: null }, { $set: { [asked]: new Date() } });
 }
 
 /** Shows what can replace a dish, or replaces it with the one she picked. */

@@ -75,28 +75,30 @@ function Welcome({ s, date, workouts, programs, dishes, dishCount }: WelcomeCont
 }
 
 /** What to do today: an active program first, then the weekly plan, then a suggestion that changes daily. */
-export function pickToday(s: State, all: Workout[], date: string, unlocked: boolean, t: T, lang: Lang) {
+export function pickToday(s: State, all: Workout[], date: string, unlocked: boolean, locked: (w: Workout) => boolean, t: T, lang: Lang) {
   const p = s.program;
   if (p && p.done < p.week.length * p.weeks) {
     const w = all.find((w) => w._id === p.week[p.done % p.week.length]);
     if (w) return { w, label: t("fromProgram", { title: p.title[lang], n: p.done + 1, total: p.week.length * p.weeks }) };
   }
   if (!s.profile) return null;
+  // Around pregnancy she gets what her own plan opens, and Premium does not open everything.
+  const open = all.filter((w) => !locked(w));
   if (unlocked) {
-    const hit = weeklyPlan(s.profile, all).find((d) => d.day === weekday(date));
+    const hit = weeklyPlan(s.profile, open).find((d) => d.day === weekday(date));
     return hit ? { w: hit.workout, label: t("weeklyPlan") } : null;
   }
-  const pool = suitable(s.profile, all);
+  const pool = suitable(s.profile, open);
   return pool.length ? { w: pool[dayNumber(date) % pool.length], label: t("suggested") } : null;
 }
 
 export function Today({ workouts, welcome }: { workouts: Workout[]; welcome: WelcomeContent }) {
   const s = useStore();
-  const { t, lang, unlocked } = useApp();
+  const { t, lang, unlocked, locked } = useApp();
   const date = useToday();
   if (!s) return <Skeleton label={t("loading")} />;
   if (!s.profile && !s.program && !s.challenges.length && !s.logs.length) return <Welcome {...welcome} {...{ s, date, workouts }} />;
-  const pick = pickToday(s, workouts, date, unlocked, t, lang);
+  const pick = pickToday(s, workouts, date, unlocked, locked, t, lang);
   const done = s.logs.find((l) => l.date === date);
   const pose = done ? done.type : pick ? pick.w.type : "rest";
   return (

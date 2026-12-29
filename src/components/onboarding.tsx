@@ -79,7 +79,7 @@ function Form({ s }: { s: State }) {
         </>}
         {step === 2 && <><p className="-mt-3 text-muted">{t("obEquipmentHint")}</p><Choices hideLabel multi label={t("equipment")} value={p.equipment ?? []} onChange={(equipment) => set({ equipment })} options={EQUIPMENT.filter((e) => e !== "mat" && e !== "chair").map((value) => ({ value, label: t(value as "bench") }))} /></>}
         {step === 3 && <><p className="-mt-3 text-muted">{t("obBodyHint")}</p>{num("age", t("age"), "")}{num("height", t("height"), t("cm"))}{num("weight", t("weight"), t("kg"))}
-          <Choices label={t("maternity")} value={p.maternity ?? "none"} onChange={(maternity) => set({ maternity })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
+          <Choices label={t("maternity")} value={p.maternity ?? "none"} onChange={(maternity) => set({ maternity, motherDate: undefined })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
           {p.maternity !== "none" && <p role="note" className="rounded-2xl bg-blush/60 px-4 py-3 text-sm">{t("maternityWarn")}</p>}</>}
         {step === 4 && (pregnant ? <p className="text-muted">{t("pregnantPaused")}</p> : <><p className="-mt-3 text-muted">{t("obCycleHint")}</p>
           <label><span className="label">{t("lastPeriod")} ({t("optional")})</span><input type="date" className="input max-w-56" max={today()} value={last} onChange={(e) => setLast(e.target.value)} /></label>

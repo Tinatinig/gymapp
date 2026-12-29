@@ -147,7 +147,7 @@ function Questions({ s, error, onBack, onDone }: { s: State; error: Key | null; 
           <div className="grid gap-5 sm:grid-cols-3">{([["age", ""], ["height", t("cm")], ["weight", t("kg")]] as const).map(([k, unit]) => (
             <label key={k}><span className="label">{t(k)}{unit && `, ${unit}`}</span><input className="input" type="number" inputMode="decimal" min={RANGES[k][0]} max={RANGES[k][1]} value={nums[k]} aria-invalid={tried && bad(k)} onChange={(e) => setNums({ ...nums, [k]: e.target.value })} />
               {tried && bad(k) && <span className="mt-1 block text-sm text-rose-deep">{t("checkRange", { min: RANGES[k][0], max: RANGES[k][1] })}</span>}</label>))}</div>
-          <Choices label={t("maternity")} value={p.maternity ?? "none"} onChange={(maternity) => set({ maternity })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
+          <Choices label={t("maternity")} value={p.maternity ?? "none"} onChange={(maternity) => set({ maternity, motherDate: maternity === s.profile?.maternity ? s.profile.motherDate : undefined })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
           {around && <p role="note" className="rounded-2xl bg-blush/60 px-4 py-3 text-sm">{t("maternityWarn")} {t("pStageNote")}</p>}
         </>}
         {step === 3 && <>

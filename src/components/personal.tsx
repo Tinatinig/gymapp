@@ -75,9 +75,9 @@ const onPeriod = (s: State, p: Profile) => p.maternity === "none" && cycleInfo(s
 
 /** What suits her answers: a program, and a personal workout and meal plan. */
 function Suggested({ s, p, programs, workouts, make, busy }: { s: State; p: Profile; programs: Program[]; workouts: Workout[]; make: (c: Choice) => void; busy: boolean }) {
-  const { t, lang, unlocked } = useApp();
+  const { t, lang, unlocked, mama, locked } = useApp();
   const { workout, meals } = suggest(p, onPeriod(s, p)), kcal = calories(p);
-  const program = programsFor(p, programs, workouts, unlocked)[0];
+  const program = programsFor(p, programs, workouts, p.maternity === "none" ? unlocked : mama)[0];
   const tags: Record<PersonalKind, string[]> = {
     workout: [...(p.maternity === "none" ? [t(`pa_${workout.area}`)] : [t(`m_${p.maternity}`)]), `${workout.minutes} ${t("min")}`, t(p.level), t(`pl_${workout.place}`), ...(workout.effort === "gentle" ? [t("pi_gentle")] : [])],
     meals: [t("pDays", { n: meals.days }), ...(kcal ? [t("perDay", { n: kcal })] : []), ...(meals.style === "any" ? [] : [t(`ps_${meals.style}`)]), ...(p.diet === "any" ? [] : [t(p.diet)]), ...(p.allergies.length ? [t("without", { list: list(p.allergies, t).toLowerCase() })] : [])],
@@ -95,7 +95,7 @@ function Suggested({ s, p, programs, workouts, make, busy }: { s: State; p: Prof
               <button type="button" className="btn mt-auto" disabled={busy} onClick={() => make({ kind, choices } as Choice)}>{t("sugMake")}</button></div>
           </section>))}
       </div>
-      {program && <div className="mt-8"><h2 className="display mb-3 text-2xl">{t("yourProgram")}</h2><div className="max-w-md"><ProgramCard p={program} first={workouts.find((w) => w._id === program.week[0])} locked={program.premium && !unlocked} lang={lang} t={t} /></div></div>}
+      {program && <div className="mt-8"><h2 className="display mb-3 text-2xl">{t("yourProgram")}</h2><div className="max-w-md"><ProgramCard p={program} first={workouts.find((w) => w._id === program.week[0])} locked={locked(program)} lang={lang} t={t} /></div></div>}
     </section>
   );
 }

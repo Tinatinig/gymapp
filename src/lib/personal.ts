@@ -4,8 +4,9 @@ import { translator, type T } from "./i18n.ts";
 import { CLIPS, photoOf } from "./media.ts";
 import { CARDIO, JUMPS, STRETCH, WARM } from "./parts.ts";
 import type { MealChoices, WorkoutChoices } from "./personal-types.ts";
-import { calories, type Profile } from "./plan.ts";
-import { DIETS, EQUIPMENT, LEVELS, MEALS, type Exercise, type L, type Meal, type MealDay, type MealPlan, type Recipe, type Workout, type WorkoutItem, type WorkoutType } from "./types.ts";
+import { isMotherMove, stageType } from "./mama.ts";
+import { calories, suitable, type Profile } from "./plan.ts";
+import { DIETS, EQUIPMENT, LEVELS, MEALS, type Exercise, type L, type Meal, type MealDay, type MealPlan, type Recipe, type Workout, type WorkoutItem } from "./types.ts";
 
 /** Returns a number from 0 up to 1, like Math.random. */
 export type Random = () => number;
@@ -15,15 +16,11 @@ const inAll = (text: (t: T) => string): L => ({ en: text(translator("en")), ka: 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const shuffled = <V,>(list: V[], random: Random) => list.map((v) => [random(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 
-/** The only workout type for women who are pregnant or gave birth recently. */
-export const stageType = (p: Profile): WorkoutType | null =>
-  p.maternity === "pregnant" ? "prenatal" : p.maternity === "postpartum" ? "postnatal" : null;
-
 /** Exercises she can do that also have a clip or a photo. */
 export function exercisePool(p: Profile, exercises: Exercise[], workouts: Workout[]) {
   const stage = stageType(p);
-  const allowed = stage && new Set(workouts.filter((w) => w.type === stage).flatMap((w) => w.items.map((i) => i.exercise)));
-  return exercises.filter((e) => (CLIPS.has(e._id) || e.images.length > 0) && (!allowed || allowed.has(e._id)) && LEVELS.indexOf(e.level) <= LEVELS.indexOf(p.level) &&
+  const allowed = stage && new Set(suitable({ ...p, equipment: EQUIPMENT }, workouts).flatMap((w) => w.items.map((i) => i.exercise)));
+  return exercises.filter((e) => (CLIPS.has(e._id) || e.images.length > 0) && (allowed ? allowed.has(e._id) : !isMotherMove(e._id)) && LEVELS.indexOf(e.level) <= LEVELS.indexOf(p.level) &&
     e.equipment.every((x) => x === "mat" || x === "chair" || p.equipment.includes(x)));
 }
 
