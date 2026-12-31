@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { authClient, authError, useSession } from "@/lib/auth-client";
 import { dayName, formatDate, LANG_NAMES, type Key } from "@/lib/i18n";
-import { calories, GYM_DAYS, type Profile } from "@/lib/plan";
+import { calories, GYM_DAYS, pace, type Profile } from "@/lib/plan";
 import { adminDay, type Mama, type Premium } from "@/lib/premium";
 import { disablePush, enablePush, pushProblem, syncPush } from "@/lib/push-client";
 import type { ReminderSettings } from "@/lib/reminders";
@@ -19,6 +19,7 @@ import { LangLinks } from "./shell";
 import { SignOut } from "./sign-out";
 import { onTheme, THEME_KEY, ThemeChoice } from "./theme";
 import { Choices, Icon, Skeleton } from "./ui";
+import { WeightGoal } from "./weight-goal";
 import { Swell } from "./waves";
 import { list } from "./workout-bits";
 
@@ -87,8 +88,10 @@ function Inner({ s }: { s: State }) {
       <Head />
       <Group id="you-h" title={t("sAbout")} open={!!row}>
         {!p ? <SettingLink icon="account" title={t("sSetUp")} value={t("profileText")} href={`/${lang}/onboarding`} /> : <>
-          <SettingRow icon="target" title={t("pGoal")} value={t(p.goal)} stamp={p.goal} {...at("goal")}>
+          <SettingRow icon="target" title={t("pGoal")} value={t(p.goal)} stamp={[p.goal, p.change]} {...at("goal")}>
             <Choices hideLabel label={t("obGoal")} value={p.goal} onChange={(goal) => save({ goal })} options={(["lose", "gain", "maintain", "flexibility"] as const).map((value) => ({ value, label: t(value), hint: t(`g_${value}`) }))} />
+            <WeightGoal key={p.goal} p={p} onChange={(change) => save({ change })} />
+            {pace(p) && <p className="text-sm text-muted">{t("wgRemake")}</p>}
           </SettingRow>
           <SettingRow icon="workouts" title={t("sTraining")} value={`${t(p.level)}, ${t("perWeek", { n: p.days }).toLowerCase()}`} stamp={[p.level, p.days]} {...at("training")}>
             <Choices label={t("obLevel")} value={p.level} onChange={(level) => save({ level })} options={LEVELS.map((value) => ({ value, label: t(value) }))} />

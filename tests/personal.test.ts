@@ -8,7 +8,8 @@ import { FOOD } from "../src/lib/media.ts";
 import { weekAreas, dayKcal, dishesFor, exercisePool, makeMeals, makeWorkout, minutesFor, swapFor, swapKcal, swapOptions, type Meals } from "../src/lib/personal.ts";
 import { AREAS, EFFORTS, PLACES, PLAN_DAYS, STYLES, type MealChoices, type WorkoutChoices } from "../src/lib/personal-types.ts";
 import { partsOf } from "../src/lib/parts.ts";
-import { calories, type Profile } from "../src/lib/plan.ts";
+import { calories, mostKilos, pace, type Profile } from "../src/lib/plan.ts";
+import { parseProfile } from "../src/lib/state.ts";
 import { ALLERGENS, DIETS, EQUIPMENT, LEVELS, MEALS, type Recipe } from "../src/lib/types.ts";
 
 const profile: Profile = { goal: "maintain", level: "beginner", days: 3, equipment: [], age: 28, height: 165, weight: 65, cycleLength: 28, periodLength: 5, maternity: "none", diet: "any", allergies: [] };
@@ -197,4 +198,41 @@ test("she can choose between many safe dishes, and gets the one she picked", () 
 test("a full week has her body area every other time and a workout for every training day", () => {
   assert.deepEqual(weekAreas("legs", 6), ["legs", "full", "legs", "upper", "legs", "core"]);
   assert.deepEqual(weekAreas("full", 2), ["full", "legs"]);
+});
+
+test("her kilos and months set the calories, inside safe limits", () => {
+  const lose = (kg: number, months: number, o: Partial<Profile> = {}): Profile => ({ ...profile, goal: "lose", days: 4, weight: 80, ...o, change: { kg: -kg, months } });
+  // 80 kg, 165 cm, 28 years, 4 days: about 2,370 kcal keep her weight.
+  assert.deepEqual(pace(lose(4, 2)), { kg: 4, kcal: 1850, weeks: 9, late: false });
+  assert.ok(calories(lose(4, 1))! < calories(lose(4, 2))! && calories(lose(4, 2))! < calories(lose(2, 2))!);
+  assert.equal(calories(lose(4, 2)), pace(lose(4, 2))!.kcal);
+  const fast = pace(lose(10, 1, { weight: 65, days: 3 }))!;
+  assert.equal(fast.kcal, 1400); assert.ok(fast.late && fast.weeks! > 15);
+  const heavy = pace(lose(20, 1, { weight: 110, days: 6 }))!;
+  assert.ok(heavy.weeks! >= 20 && heavy.late, "never faster than about 1 kg a week");
+  const gain = (kg: number, months: number) => pace({ ...profile, goal: "gain", weight: 50, change: { kg, months } })!;
+  assert.ok(gain(5, 1).late && gain(5, 1).kcal === gain(9, 1).kcal && !gain(5, 6).late && gain(5, 6).kcal < gain(5, 1).kcal);
+  // Never under 18, around birth, below a healthy weight, or with a wish that belongs to the other goal.
+  const usual = (p: Profile) => { assert.equal(pace(p), null); assert.equal(calories(p), calories({ ...p, change: undefined })); };
+  for (const p of [lose(4, 1, { age: 16 }), lose(4, 1, { maternity: "pregnant" }), lose(4, 1, { weight: 50, height: 165 }), lose(25, 6, { weight: 65 }), { ...lose(4, 1), goal: "gain" as const }]) usual(p);
+  assert.equal(mostKilos(lose(1, 1, { weight: 65 })), 14.5);
+  // The server keeps the wish, and drops one that makes no sense.
+  assert.deepEqual(parseProfile(lose(4, 1))!.change, { kg: -4, months: 1 });
+  for (const change of [{ kg: "4", months: 1 }, { kg: -4, months: 0.1 }, { kg: -900, months: 1 }]) assert.equal(parseProfile({ ...profile, change })!.change, undefined);
+});
+test("meals follow the calories of her weight goal every day", () => {
+  for (const [weight, kg, months, goal] of [[80, -4, 1, "lose"], [80, -4, 3, "lose"], [65, -5, 1, "lose"], [52, 5, 2, "gain"], [60, 5, 6, "gain"]] as const) {
+    const p: Profile = { ...profile, goal, weight, days: 4, change: { kg, months } }, want = pace(p)!.kcal;
+    for (let seed = 0; seed < 30; seed++) {
+      const m = makeMeals(p, { days: 7, style: "protein", avoid: [] }, library, seeded(seed))!;
+      for (let day = 0; day < 7; day++) assert.ok(Math.abs(total(m, day) - want) <= want * 0.08, `${JSON.stringify(p.change)} ${total(m, day)} of ${want}`);
+    }
+  }
+});
+test("losing weight adds cardio at home too, gaining does not", () => {
+  for (const place of ["none", "gym"] as const) for (let seed = 0; seed < 100; seed++) {
+    const parts = (goal: Profile["goal"]) => { const w = makeWorkout({ ...profile, goal }, { area: "full", minutes: 25, place, effort: "normal" }, exercises, workouts, "id", seeded(seed))!; return partsOf(w.items); };
+    assert.ok(parts("lose")?.includes("cardio"), `${place} ${seed}`);
+    assert.ok(!parts("gain")?.includes("cardio"), `${place} ${seed}`);
+  }
 });

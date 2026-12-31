@@ -9,7 +9,9 @@ export type Profile = {
   age: number; height: number; weight: number;
   cycleLength: number; periodLength: number; maternity: "none" | "pregnant" | "postpartum"; /** Her due date, or the day her baby was born. */ motherDate?: string;
   diet: "any" | "vegetarian" | "vegan"; allergies: string[];
+  /** How many kilos she wants to lose (below zero) or gain, and in how many months. Counts only while it matches her goal. */ change?: { kg: number; months: number };
 };
+export const MONTHS = [1, 2, 3, 6] as const;
 
 export const GYM_DAYS: Record<number, number[]> = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 6], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
 
@@ -56,9 +58,10 @@ export function weeklyPlan(p: Profile, all: Workout[]): { day: number; workout: 
   });
 }
 
-const underweight = (p: Profile) => p.weight / (p.height / 100) ** 2 < 18.5;
-/** Losing weight is never suggested under 18, around pregnancy or below a healthy weight. */
-export const mayLose = (p: Profile) => p.age >= 18 && p.maternity === "none" && !underweight(p);
+/** Kilos above the lowest healthy weight for her height. */
+const spare = (p: Profile) => p.weight - 18.5 * (p.height / 100) ** 2;
+/** Losing weight is never suggested under 18, around pregnancy or near the lowest healthy weight. */
+export const mayLose = (p: Profile) => p.age >= 18 && p.maternity === "none" && spare(p) >= 1;
 export const programGoal = (p: Profile): ProgramGoal => (p.maternity !== "none" ? "mother" : p.goal === "lose" && !mayLose(p) ? "maintain" : p.goal);
 
 /** Programs for her goal that she can do from start to end, best match first. Those she can open come before locked ones. */
@@ -71,8 +74,27 @@ export function programsFor(p: Profile, programs: Program[], workouts: Workout[]
 /** Daily calorie estimate (Mifflin–St Jeor). Null when an estimate would not be appropriate. */
 export function calories(p: Profile): number | null {
   if (p.age < 18 || p.maternity !== "none") return null;
-  const base = 10 * p.weight + 6.25 * p.height - 5 * p.age - 161;
-  const activity = p.days <= 3 ? 1.375 : p.days <= 5 ? 1.55 : 1.65;
-  const factor = p.goal === "lose" && !underweight(p) ? 0.85 : p.goal === "gain" ? 1.1 : 1;
-  return Math.max(1400, Math.round((base * activity * factor) / 50) * 50);
+  const wish = pace(p);
+  if (wish) return wish.kcal;
+  const factor = p.goal === "lose" && mayLose(p) ? 0.85 : p.goal === "gain" ? 1.1 : 1;
+  return Math.max(LOWEST, Math.round((upkeep(p) * factor) / 50) * 50);
+}
+
+/** Calories that keep her weight as it is. */
+const upkeep = (p: Profile) => (10 * p.weight + 6.25 * p.height - 5 * p.age - 161) * (p.days <= 3 ? 1.375 : p.days <= 5 ? 1.55 : 1.65);
+/** The NHS advises women who lose weight about 1,400 kcal a day and at most 1 kg a week. A kilo is about 7,700 kcal. */
+const LOWEST = 1400, KILO = 7700, MOST_LESS = 1000, MOST_MORE = 500;
+/** Kilos are asked only when a change of weight is right for her. */
+export const asksKilos = (p: Profile) => p.age >= 18 && p.maternity === "none" && (p.goal === "lose" || p.goal === "gain");
+/** The most she may choose. Losing stops at the lowest healthy weight for her height. */
+export const mostKilos = (p: Profile) => (p.goal === "lose" ? Math.min(50, Math.max(0, Math.floor(spare(p) * 2) / 2)) : 30);
+
+/** What her kilos and months mean for one day. `weeks` is how long it takes at that amount, null when it is too little to count on. Null without a usable wish. */
+export function pace(p: Profile): { kg: number; kcal: number; weeks: number | null; late: boolean } | null {
+  const { kg: signed, months } = p.change ?? { kg: 0, months: 1 }, kg = Math.abs(signed), sign = p.goal === "lose" ? -1 : 1;
+  if (!asksKilos(p) || !(signed * sign >= 0.5) || kg > mostKilos(p)) return null;
+  const days = months * 30.4, keep = upkeep(p), daily = Math.min((kg * KILO) / days, sign < 0 ? MOST_LESS : MOST_MORE);
+  const kcal = Math.max(LOWEST, Math.round((keep + sign * daily) / 50) * 50), real = (kcal - keep) * sign;
+  const weeks = real >= 50 ? Math.ceil((kg * KILO) / real / 7) : null;
+  return { kg, kcal, weeks, late: weeks === null || weeks > Math.ceil(days / 7) * 1.1 };
 }

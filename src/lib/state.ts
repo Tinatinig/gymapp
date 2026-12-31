@@ -1,6 +1,6 @@
 import { findChallenge, TASKS, type ActiveChallenge } from "./challenges.ts";
 import { isDate } from "./dates.ts";
-import type { Profile } from "./plan.ts";
+import { MONTHS, type Profile } from "./plan.ts";
 import { defaultReminders, type ReminderSettings } from "./reminders.ts";
 import { ALLERGENS, DIETS, EQUIPMENT, LEVELS, TYPES, type L, type WorkoutType } from "./types.ts";
 
@@ -50,11 +50,13 @@ export function parseProfile(v: unknown): Profile | null {
     num(p.age, 13, 120) && num(p.height, 100, 250) && num(p.weight, 20, 400) && num(p.cycleLength, 15, 90) && num(p.periodLength, 1, 15) &&
     oneOf(p.maternity, ["none", "pregnant", "postpartum"]) && oneOf(p.diet, DIETS);
   if (!ok) return null;
+  const change = rec(p.change);
   const list = (x: unknown, options: string[]) => (Array.isArray(x) ? options.filter((o) => x.includes(o)) : []);
   return {
     goal: p.goal, level: p.level, days: p.days, age: p.age, height: p.height, weight: p.weight, cycleLength: p.cycleLength,
     periodLength: p.periodLength, maternity: p.maternity, diet: p.diet, equipment: list(p.equipment, EQUIPMENT), allergies: list(p.allergies, ALLERGENS),
     ...(p.maternity !== "none" && isDate(p.motherDate) && { motherDate: p.motherDate }),
+    ...(num(change.kg, -50, 50) && oneOf(change.months, MONTHS) && { change: { kg: change.kg, months: change.months } }),
   } as Profile;
 }
 

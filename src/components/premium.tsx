@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { today } from "@/lib/dates";
 import { dayName, formatDate, type Key } from "@/lib/i18n";
 import { AREAS, FULL_LIMIT, MINUTES, PLACES, STYLES, type FullChoices, type FullPlan, type FullRequest } from "@/lib/personal-types";
-import { GYM_DAYS, programGoal, type Profile } from "@/lib/plan";
+import { suggest } from "@/lib/personal";
+import { asksKilos, GYM_DAYS, mostKilos, pace, programGoal, type Profile } from "@/lib/plan";
 import { PRICE } from "@/lib/premium";
 import { update, useStore, type State } from "@/lib/store";
 import { ALLERGENS, DIETS, EQUIPMENT, LEVELS } from "@/lib/types";
@@ -17,6 +18,7 @@ import { RANGES } from "./onboarding";
 import { errorKey, ErrorNote } from "./personal";
 import { Choices, Icon, PageHead, Skeleton } from "./ui";
 import { Swell } from "./waves";
+import { paceText, WeightGoal } from "./weight-goal";
 
 /** Remembered while she signs in, so she comes back here. */
 export const NEXT_KEY = "nami:next";
@@ -75,7 +77,7 @@ function Flow({ s, signedIn, asked, canTry, trialUntil, open, plan }: Props & { 
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
       {mode === "making" ? <Making /> : mode === "ask" ? <Questions s={s} error={error} onBack={() => setMode("show")} onDone={make} />
-        : plan ? <Plan {...{ plan, open, asked, canTry, trialUntil }} goal={s.profile && t(programGoal(s.profile))} onNew={() => setMode("ask")} />
+        : plan ? <Plan {...{ plan, open, asked, canTry, trialUntil }} goal={s.profile && t(programGoal(s.profile))} pace={s.profile && paceText(s.profile, t)} onNew={() => setMode("ask")} />
         : <div className="grid gap-8">
           <section className="relative isolate -mx-4 overflow-hidden bg-plum text-white sm:mx-0 sm:rounded-[2rem]">
             <div className="absolute inset-x-0 bottom-0 -z-10 text-rose-panel"><Swell /><div className="h-14 bg-current" /></div>
@@ -108,19 +110,21 @@ function Questions({ s, error, onBack, onDone }: { s: State; error: Key | null; 
   // After a problem she lands on the last step with her answers still there.
   const [step, setStep] = useState(error ? TITLES.length - 1 : 0);
   const [p, setP] = useState<Partial<Profile>>(s.profile ?? { days: 3, equipment: [], allergies: [], diet: "any", maternity: "none" });
-  const [c, setC] = useState<FullChoices>({ area: "full", minutes: 25, place: s.profile?.equipment.includes("machines") ? "gym" : s.profile?.equipment.some(own) ? "own" : "none", style: "any" });
+  const [c, setC] = useState<FullChoices>({ area: "full", minutes: 25, place: s.profile?.equipment.includes("machines") ? "gym" : s.profile?.equipment.some(own) ? "own" : "none", style: s.profile ? suggest(s.profile, false).meals.style : "any" });
   const [nums, setNums] = useState<Record<Num, string>>({ age: String(s.profile?.age ?? ""), height: String(s.profile?.height ?? ""), weight: String(s.profile?.weight ?? "") });
   const [tried, setTried] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
   const set = (x: Partial<Profile>) => setP({ ...p, ...x }), choose = (x: Partial<FullChoices>) => setC({ ...c, ...x });
   const bad = (k: Num) => { const v = Number(nums[k]); return !nums[k] || !(v >= RANGES[k][0] && v <= RANGES[k][1]); };
   const gear = (p.equipment ?? []).filter(own), around = p.maternity !== "none";
-  const ok = [!!p.goal && !!p.level, c.place !== "own" || gear.length > 0, !bad("age") && !bad("height") && !bad("weight"), true][step];
+  const me = { cycleLength: 28, periodLength: 5, ...p, age: +nums.age, height: +nums.height, weight: +nums.weight } as Profile;
+  const body = !bad("age") && !bad("height") && !bad("weight");
+  const ok = [!!p.goal && !!p.level, c.place !== "own" || gear.length > 0, body && (!asksKilos(me) || mostKilos(me) < 1 || !!pace(me)), true][step];
   const go = (n: number) => { setTried(false); setStep(n); window.scrollTo(0, 0); head.current?.focus(); };
 
   function finish() {
     const equipment = c.place === "gym" ? [...new Set([...(p.equipment ?? []), "machines"])] : p.equipment ?? [];
-    const profile = { cycleLength: 28, periodLength: 5, ...p, equipment, age: +nums.age, height: +nums.height, weight: +nums.weight } as Profile;
+    const profile = { ...me, equipment };
     update((s) => ({ profile, ...(s.profile?.days !== profile.days && { reminders: { ...s.reminders, gym: { ...s.reminders.gym, days: GYM_DAYS[profile.days] } } }), ...(!s.body.length && { body: [{ date: today(), kg: profile.weight }] }) }));
     onDone({ profile, choices: c });
   }
@@ -131,7 +135,7 @@ function Questions({ s, error, onBack, onDone }: { s: State; error: Key | null; 
       <h1 ref={head} tabIndex={-1} className="display mb-6 text-[2rem] outline-none sm:text-[2.5rem]">{t(TITLES[step])}</h1>
       <div className="card grid gap-7 p-5! sm:p-8!">
         {step === 0 && <>
-          <Choices label={t("pGoal")} value={p.goal ?? null} onChange={(goal) => set({ goal })} options={(["lose", "gain", "maintain", "flexibility"] as const).map((value) => ({ value, label: t(value), hint: t(`g_${value}`) }))} />
+          <Choices label={t("pGoal")} value={p.goal ?? null} onChange={(goal) => { set({ goal }); choose({ style: goal === "lose" || goal === "gain" ? "protein" : "any" }); }} options={(["lose", "gain", "maintain", "flexibility"] as const).map((value) => ({ value, label: t(value), hint: t(`g_${value}`) }))} />
           <Choices label={t("obLevel")} value={p.level ?? null} onChange={(level) => set({ level })} options={LEVELS.map((value) => ({ value, label: t(value) }))} />
           <Choices label={t("prArea")} value={c.area} onChange={(area) => choose({ area })} options={AREAS.map((value) => ({ value, label: t(`pa_${value}`) }))} />
           {tried && !ok && <p role="alert" className="font-semibold text-rose-deep">{t("prPick")}</p>}
@@ -147,6 +151,7 @@ function Questions({ s, error, onBack, onDone }: { s: State; error: Key | null; 
           <div className="grid gap-5 sm:grid-cols-3">{([["age", ""], ["height", t("cm")], ["weight", t("kg")]] as const).map(([k, unit]) => (
             <label key={k}><span className="label">{t(k)}{unit && `, ${unit}`}</span><input className="input" type="number" inputMode="decimal" min={RANGES[k][0]} max={RANGES[k][1]} value={nums[k]} aria-invalid={tried && bad(k)} onChange={(e) => setNums({ ...nums, [k]: e.target.value })} />
               {tried && bad(k) && <span className="mt-1 block text-sm text-rose-deep">{t("checkRange", { min: RANGES[k][0], max: RANGES[k][1] })}</span>}</label>))}</div>
+          {body && <WeightGoal p={me} tried={tried} onChange={(change) => set({ change })} />}
           <Choices label={t("maternity")} value={p.maternity ?? "none"} onChange={(maternity) => set({ maternity, motherDate: maternity === s.profile?.maternity ? s.profile.motherDate : undefined })} options={(["none", "pregnant", "postpartum"] as const).map((value) => ({ value, label: t(`m_${value}`) }))} />
           {around && <p role="note" className="rounded-2xl bg-blush/60 px-4 py-3 text-sm">{t("maternityWarn")} {t("pStageNote")}</p>}
         </>}
@@ -181,7 +186,7 @@ function Making() {
   );
 }
 
-function Plan({ plan, open, asked, canTry, trialUntil, goal, onNew }: Omit<Props, "signedIn" | "plan"> & { plan: FullPlan; goal: string | null; onNew: () => void }) {
+function Plan({ plan, open, asked, canTry, trialUntil, goal, pace, onNew }: Omit<Props, "signedIn" | "plan"> & { plan: FullPlan; goal: string | null; pace: string | null; onNew: () => void }) {
   const { t, lang } = useApp();
   const router = useRouter();
   const { refetch } = useSession();
@@ -201,7 +206,7 @@ function Plan({ plan, open, asked, canTry, trialUntil, goal, onNew }: Omit<Props
   const lock = <span className="ml-auto text-muted"><Icon name="lock" size={20} /></span>;
   return (
     <div className="grid gap-10">
-      <PageHead title={t(open ? "prYours" : "prReady")} text={[goal && t("forGoal", { goal }), t("prSum", { n: plan.days.length, days: plan.meals.days })].filter(Boolean).join(". ")} />
+      <PageHead title={t(open ? "prYours" : "prReady")} text={[goal && t("forGoal", { goal }), t("prSum", { n: plan.days.length, days: plan.meals.days }), pace].filter(Boolean).join(". ")} />
       {(!open || trialUntil) && <section aria-labelledby="get" className="relative isolate -mx-4 -mt-10 overflow-hidden bg-plum text-white sm:mx-0 sm:rounded-[2rem]">
         <div className="absolute inset-x-0 bottom-0 -z-10 text-rose-panel"><Swell /><div className="h-2 bg-current" /></div>
         <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 px-5 pt-7 pb-10 sm:p-9 sm:pb-12">

@@ -82,14 +82,17 @@ export function makeWorkout(profile: Profile, wish: WorkoutChoices, exercises: E
   let mains = { 15: 3, 25: 4, 40: 6 }[minutes], stretches = minutes === 15 ? 1 : 2;
   if (p.goal === "flexibility" && area !== "back") { mains--; stretches++; }
   // Like a trainer: strength first, then a few minutes on the treadmill or stairs. Not when she wants to gain weight.
-  const finish = minutes > 15 && (p.goal === "lose" || p.goal === "maintain") && area !== "back" && pool.filter(isCardioMachine).length > 1;
+  const machines = pool.filter(isCardioMachine).length > 1;
+  // At home a woman who wants to lose weight gets cardio without a machine.
+  const isFinish = (e: Exercise) => (machines ? isCardioMachine(e) : CARDIO.has(e._id) && !isCardioMachine(e));
+  const finish = !stage && minutes > 15 && area !== "back" && (machines ? p.goal === "lose" || p.goal === "maintain" : p.goal === "lose" && pool.some(isFinish));
   if (finish && minutes === 40) mains--;
   take("warm", 1, (e) => isCardioMachine(e) || WARM.has(e._id), (e) => (e._id === "Treadmill_Incline_Walk" ? 3 : isCardioMachine(e) ? rank(e) * 10 : 5));
   if (area === "back") {
     const strength = effort === "gentle" ? 0 : 1;
     stretches += mains - strength + take("main", strength, (e) => isMain(e) && off(e) === 0, mainScore);
-  } else stretches += take("main", mains, (e) => isMain(e) && !(finish && CARDIO.has(e._id)), mainScore);
-  if (finish) take("cardio", 1, isCardioMachine, (e) => (e._id === "Treadmill_Walk" ? 2 : 0));
+  } else stretches += take("main", mains, (e) => isMain(e) && !((finish || p.goal === "gain") && CARDIO.has(e._id)), mainScore);
+  if (finish) take("cardio", 1, isFinish, (e) => (e._id === "Treadmill_Walk" ? 2 : 0));
   // The last stretches are done on the floor when possible.
   take("stretch", stretches, (e) => STRETCH.has(e._id) || (!!stage && WARM.has(e._id)), (e) => off(e) * 2 + (e.equipment.includes("mat") ? 0 : 1) + random() * 3);
   if (chosen.length < 4) return null;
@@ -104,6 +107,7 @@ export function makeWorkout(profile: Profile, wish: WorkoutChoices, exercises: E
     const reps = usual.filter((i) => i.reps), typical = (reps.length ? reps : usual)[Math.floor((reps.length || usual.length) / 2)];
     const item = (o: Partial<WorkoutItem>): WorkoutItem => ({ exercise: e._id, sets: 1, reps: 0, secs: 0, rest: 10, ...o });
     if (part === "warm" && isCardioMachine(e)) return { max: 1, first: 9, item: item({ secs: minutes * 12, rest: 30 }) };
+    if (part === "cardio" && !isCardioMachine(e)) return { max: 5, first: 0.5, item: item({ sets: 3, secs: effort === "hard" ? 40 : 30, rest: 30 }) };
     if (part === "cardio") return { max: 5, first: 0.5, item: item({ sets: 2, secs: rank(e) ? 60 : 90, rest: 60 }) };
     if (part !== "main") return { max: minutes === 40 ? 4 : 3, first: part === "warm" ? 1.4 : 1.5, item: item({ secs: clamp(typical?.secs || 45, 30, 75) }) };
     const rest = clamp((isLoaded(e) ? 60 : 30) + { gentle: 15, normal: 0, hard: -10 }[effort] + (p.goal === "gain" ? 15 : p.goal === "lose" ? -10 : 0), 15, 90);
