@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useState } from "react";
+import { arrival } from "@/lib/arrival";
 import { authClient, authError, googleError, useSession } from "@/lib/auth-client";
 import type { Key } from "@/lib/i18n";
 import { read } from "@/lib/store";
@@ -46,7 +47,7 @@ export function AuthForm({ mode, google }: { mode: "in" | "up"; google: boolean 
     setBusy(true); setError(null);
     try {
       const { data, error } = up
-        ? await authClient.signUp.email({ name: v("name").trim(), email: v("email").trim(), password: v("password") })
+        ? await authClient.signUp.email({ name: v("name").trim(), email: v("email").trim(), password: v("password") }, { headers: { "x-arrival": String(new URLSearchParams(arrival())) } })
         : await authClient.signIn.email({ email: v("email").trim(), password: v("password") });
       if (error) return setError(authError(error));
       // Load her data before leaving, so the next page does not show an empty app. It is retried later if this fails.
@@ -63,7 +64,7 @@ export function AuthForm({ mode, google }: { mode: "in" | "up"; google: boolean 
     try {
       const next = home(lang);
       const { error } = await authClient.signIn.social({
-        provider: "google", callbackURL: next ?? `/${lang}`, newUserCallbackURL: next ?? `/${lang}${read().profile ? "" : "/onboarding"}`, errorCallbackURL: `/${lang}/sign-${mode}`,
+        provider: "google", callbackURL: next ?? `/${lang}`, newUserCallbackURL: next ?? `/${lang}${read().profile ? "" : "/onboarding"}`, errorCallbackURL: `/${lang}/sign-${mode}`, additionalData: { arrival: String(new URLSearchParams(arrival())) },
       });
       if (!error) return; // the browser is leaving for Google
       setError(error.status === 429 ? "authTooMany" : "googleFailed");

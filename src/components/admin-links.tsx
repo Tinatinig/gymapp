@@ -5,7 +5,7 @@ import type { Key } from "@/lib/i18n";
 import { useApp } from "./context";
 import { Icon } from "./ui";
 
-const SECTIONS = [["overview", "", "aOverview", "grid"], ["traffic", "/traffic", "aTraffic", "progress"], ["stats", "/stats", "aStats", "bars"], ["users", "/users", "aUsers", "account"], ["messages", "/messages", "aMessages", "mail"], ["photos", "/photos", "aPhotos", "photo"], ["content", "/content", "aContent", "list"]] as const satisfies readonly (readonly [string, string, Key, Parameters<typeof Icon>[0]["name"]])[];
+const SECTIONS = [["overview", "", "aOverview", "grid"], ["stats", "/stats", "aStats", "bars"], ["users", "/users", "aUsers", "account"], ["messages", "/messages", "aMessages", "mail"], ["photos", "/photos", "aPhotos", "photo"], ["content", "/content", "aContent", "list"]] as const satisfies readonly (readonly [string, string, Key, Parameters<typeof Icon>[0]["name"]])[];
 export type Section = (typeof SECTIONS)[number][0];
 
 /** The sections of the panel: a column on wide screens, a row that scrolls sideways on smaller ones. */

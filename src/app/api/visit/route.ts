@@ -5,7 +5,7 @@ import { isBot, pageOf, sourceOf } from "@/lib/visits";
 
 const SYSTEMS = new Set(["iPhone", "iPad", "Android", "Windows", "Mac", "Linux"]);
 
-/** Counts one opened page for the Traffic page of the admin. No cookie, account or internet address is stored. */
+/** Counts one opened page for the Statistics page of the admin. No cookie, account or internet address is stored. */
 export async function POST(req: Request) {
   const done = new Response(null, { status: 204 }), agent = req.headers.get("user-agent") ?? "";
   // Local work and previews use the same database, and would mix in.

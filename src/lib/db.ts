@@ -49,7 +49,7 @@ export const photosCol = async () => (await db()).collection<{ _id: string; url:
 export const personalCol = async () => (await db()).collection<PersonalDoc>("personal");
 
 export type VisitDoc = Visit & { _id: string };
-/** Opened pages, for the Traffic page of the admin. The Privacy page promises that they are kept for one year. */
+/** Opened pages, for the Statistics page of the admin. The Privacy page promises that they are kept for one year. */
 export const visitsCol = async () => {
   const all = (await db()).collection<VisitDoc>("visits");
   await (g._visitsIndex ??= all.createIndex({ at: 1 }, { expireAfterSeconds: 365 * 86_400 }).catch((e) => { g._visitsIndex = undefined; throw e; }));

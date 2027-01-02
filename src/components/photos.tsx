@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { deletePhoto } from "@/app/[lang]/admin/actions";
 import { useApp } from "./context";
+import { CopyButton } from "./copy-button";
 import { Sheet } from "./sheet";
 import type { Key } from "@/lib/i18n";
 import { PHOTO_MAX, PHOTO_TYPES } from "@/lib/photo-file";
@@ -52,10 +53,7 @@ export function PhotoView({ thumb, url }: { thumb: string; url: string }) {
 
 export function PhotoActions({ id, url }: { id: string; url: string }) {
   const { t } = useApp();
-  const [busy, setBusy] = useState(false), [copied, setCopied] = useState(false), [error, setError] = useState<Key | null>(null);
-  async function copy() {
-    try { await navigator.clipboard.writeText(url); setCopied(true); setError(null); } catch { setError("ctFailed"); }
-  }
+  const [busy, setBusy] = useState(false), [error, setError] = useState<Key | null>(null);
   async function remove() {
     if (!confirm(t("aPhotoSure"))) return;
     setBusy(true); setError(null);
@@ -65,7 +63,7 @@ export function PhotoActions({ id, url }: { id: string; url: string }) {
   }
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-      <button type="button" className="btn-quiet" onClick={copy}>{t(copied ? "aCopied" : "aCopy")}</button>
+      <CopyButton text={url} />
       <button type="button" className="min-h-11 px-2 text-sm font-semibold text-rose-deep" disabled={busy} onClick={remove}>{t("remove")}</button>
       <span role="alert" className="w-full text-sm font-semibold text-rose-deep empty:hidden">{error && t(error)}</span>
     </div>

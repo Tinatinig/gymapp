@@ -1,6 +1,7 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { getOAuthState } from "better-auth/api";
 import { customSession } from "better-auth/plugins";
 import { adminRole } from "./admin-access";
 import { db, personalCol, userStateCol } from "./db";
@@ -29,13 +30,14 @@ async function create() {
     // Tells the browser whether to show the admin link and premium parts. The server checks both again.
     plugins: [customSession(async ({ user, session }) => ({ user: { ...user, admin: adminRole(user as Parameters<typeof adminRole>[0], process.env.ADMIN_EMAIL), premium: hasAny(user as Premium & Mama), asked: !!(user as Premium).premiumRequestedAt, canTry: canTry(user as Premium), trial: onTrial(user as Premium),
       mama: isMama(user as Mama), mamaAsked: !!(user as Mama).mamaRequestedAt, canTryMama: canTry(planOf(user as Mama, "mama")), mamaTrial: onTrial(planOf(user as Mama, "mama")) }, session }))],
-    databaseHooks: { user: { create: { before: async (user, ctx) => ({ data: { ...user, ...signupInfo(ctx?.headers) } }) } } },
+    databaseHooks: { user: { create: { before: async (user, ctx) => ({ data: { ...user, ...signupInfo(ctx?.headers, (await getOAuthState())?.arrival) } }) } } },
     user: {
       // For the admin page. Set by the server only, never by the browser.
       additionalFields: {
         signupCountry: { type: "string", required: false, input: false, returned: false },
         signupCity: { type: "string", required: false, input: false, returned: false },
         signupDevice: { type: "string", required: false, input: false, returned: false },
+        signupSource: { type: "string", required: false, input: false, returned: false },
         // Set on the admin page by an owner. See admin-access.ts.
         adminSince: { type: "date", required: false, input: false },
         // Set on the admin page. See premium.ts.

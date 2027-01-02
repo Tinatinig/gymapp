@@ -5,7 +5,7 @@ import { adminRole, ownerEmails } from "./admin-access";
 import { PAID, type Rights } from "./challenges";
 import { db } from "./db";
 import { adminDay, field, planInfo, planOf, PLANS, type Mama, type PlanKind } from "./premium";
-import type { Signup } from "./signup";
+import { accountSource, type Signup } from "./signup";
 
 export const PAGE = 50, SHOW = ["all", "asked", "premium", "free", "new", "admins"] as const;
 /** `until` is the last day of Premium. */
@@ -35,7 +35,7 @@ export async function listUsers({ q, show, page, sort, up }: { q: string; show: 
       { $match: match(show) },
       ...(sort === "seen" ? [{ $lookup: { from: "session", localField: "_id", foreignField: "userId", pipeline: [{ $project: { updatedAt: 1 } }], as: "sessions" } }] : []),
       { $set: { by } }, { $sort: { by: order, _id: order } }, { $skip: (page - 1) * PAGE }, { $limit: PAGE },
-      { $project: { name: 1, email: 1, emailVerified: 1, adminSince: 1, createdAt: 1, premiumSince: 1, premiumUntil: 1, premiumRequestedAt: 1, trialSince: 1, mamaSince: 1, mamaUntil: 1, mamaRequestedAt: 1, mamaTrialSince: 1, challenges: 1, challengesAsked: 1, signupCountry: 1, signupCity: 1, signupDevice: 1 } },
+      { $project: { name: 1, email: 1, emailVerified: 1, adminSince: 1, createdAt: 1, premiumSince: 1, premiumUntil: 1, premiumRequestedAt: 1, trialSince: 1, mamaSince: 1, mamaUntil: 1, mamaRequestedAt: 1, mamaTrialSince: 1, challenges: 1, challengesAsked: 1, signupCountry: 1, signupCity: 1, signupDevice: 1, signupSource: 1 } },
     ]).toArray(),
   ]);
   const mine = { userId: { $in: docs.map((u) => u._id) } };
@@ -45,6 +45,6 @@ export async function listUsers({ q, show, page, sort, up }: { q: string; show: 
   ]);
   return {
     counts: Object.fromEntries(SHOW.map((s, i) => [s, counts[i]])) as Record<Show, number>,
-    rows: docs.map(({ _id, premiumSince, premiumUntil, premiumRequestedAt, trialSince, mamaSince, mamaUntil, mamaRequestedAt, mamaTrialSince, challenges, challengesAsked, adminSince, ...u }) => ({ ...u, role: adminRole({ ...u, adminSince }, process.env.ADMIN_EMAIL), challenges: PAID.map(({ id }) => ({ id, open: dayOf(challenges?.[id]), asked: dayOf(challengesAsked?.[id]) })), plan: planInfo({ premiumSince, premiumUntil, premiumRequestedAt, trialSince }, now), mama: planInfo(planOf({ mamaSince, mamaUntil, mamaRequestedAt, mamaTrialSince }, "mama"), now), id: String(_id), isNew: u.createdAt > since, google: accounts.some((a) => a.userId.equals(_id) && a.providerId === "google"), seen: seen.find((s) => s._id.equals(_id))?.at })),
+    rows: docs.map(({ _id, premiumSince, premiumUntil, premiumRequestedAt, trialSince, mamaSince, mamaUntil, mamaRequestedAt, mamaTrialSince, challenges, challengesAsked, adminSince, ...u }) => ({ ...u, source: accountSource(u), role: adminRole({ ...u, adminSince }, process.env.ADMIN_EMAIL), challenges: PAID.map(({ id }) => ({ id, open: dayOf(challenges?.[id]), asked: dayOf(challengesAsked?.[id]) })), plan: planInfo({ premiumSince, premiumUntil, premiumRequestedAt, trialSince }, now), mama: planInfo(planOf({ mamaSince, mamaUntil, mamaRequestedAt, mamaTrialSince }, "mama"), now), id: String(_id), isNew: u.createdAt > since, google: accounts.some((a) => a.userId.equals(_id) && a.providerId === "google"), seen: seen.find((s) => s._id.equals(_id))?.at })),
   };
 }

@@ -18,7 +18,7 @@ export function DayChart({ title, dates, metrics }: { title: string; dates: stri
   const old = m.old?.some((n) => n > 0) ? m.old : undefined, most = Math.max(1, ...m.days, ...(old ?? []));
   return (
     <section aria-label={title} className="panel mb-5 overflow-hidden">
-      {metrics.length > 1 ? <div role="group" aria-label={title} className="grid grid-cols-2 gap-px border-b border-line bg-line sm:grid-cols-3 xl:grid-cols-6">{metrics.map((x) => (
+      {metrics.length > 1 ? <div role="group" aria-label={title} className="grid grid-cols-2 gap-px border-b border-line bg-line lg:grid-cols-4">{metrics.map((x) => (
         <button key={x.key} type="button" aria-pressed={x === m} onClick={() => setKey(x.key)} className={`flex min-w-0 flex-col px-4 pt-3 pb-2.5 text-left transition-colors ${x === m ? "bg-blush" : "bg-card hover:bg-blush/40"}`}>
           <span className={`text-sm ${x === m ? "font-semibold text-rose-deep" : "text-muted"}`}>{x.label}</span>
           <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1"><span className="text-2xl font-semibold tabular-nums">{format(x.now, x.kind)}</span>{!!x.before && <span className="text-sm text-muted tabular-nums">{change.format((x.now - x.before) / x.before)}</span>}</span>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { APP_NAME, LANG_NAMES, LANGS } from "@/lib/i18n";
+import { withArrival } from "@/lib/arrival";
 import { useSession } from "@/lib/auth-client";
 import { LEGAL } from "@/lib/legal-pages";
 import { useApp } from "./context";
@@ -64,7 +65,7 @@ export function LangLinks({ className = "" }: { className?: string }) {
         <li key={l}>
           <a href={`/${l}${rest}`} hrefLang={l} lang={l} aria-current={l === lang ? "true" : undefined}
             className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 hover:bg-blush ${l === lang ? "font-semibold text-rose" : ""}`}
-            onClick={() => { document.cookie = `lang=${l};path=/;max-age=31536000;samesite=lax`; }}>
+            onClick={(e) => { document.cookie = `lang=${l};path=/;max-age=31536000;samesite=lax`; e.currentTarget.href = withArrival(`/${l}${rest}`); }}>
             <Flag lang={l} />{LANG_NAMES[l]}{l === lang && <span className="ml-auto pl-2"><Icon name="check" size={18} /></span>}
           </a>
         </li>
